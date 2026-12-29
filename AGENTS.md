@@ -28,8 +28,9 @@ export ANDROID_HOME="D:/A-02-APP/00-AI-APP/00-SDK/android-sdk"
 export GRADLE_USER_HOME="D:/A-02-APP/00-AI-APP/00-SDK/gradle-home"
 flutter build apk --release
 ```
-- 交付目录（git 忽略）：`PicaComic-Windows-5.1.5/`、`PicaComic-Android-5.1.5/`（5.1.4 旧目录保留作回退）。
+- 交付目录（git 忽略）：`PicaComic-Windows/`（固定单文件夹，无版本号，桌面快捷方式指向其中 `pica_comic.exe`）；`PicaComic-Android-<版本>/`（按版本分包）。
 - 发布：`gh release create v<版本> <产物>` 或触发 Actions 自动发布。
+- Windows 本地更新：`update-windows.bat`（调用 `update-windows.ps1`）从 GitHub 最新 Release 下载 `*-windows.zip`，robocopy 暂存后整目录替换 `PicaComic-Windows/`；本地编译由 `build_windows_local.py` 自动同步到该目录。
 
 ## 已完成与提交号
 - `f656aa86`：上游 `ccbkv/PicaComic` 同步点（5.1.3+46208）。
@@ -61,3 +62,9 @@ flutter build apk --release
 
 ## 待办
 - 手机端实际安装 `v5.1.5` APK 确认可正常进入主界面，并验证应用内更新指向本 fork Release（API 与签名已校验）。
+
+## Windows 单文件夹约定（2026-12-30 用户要求）
+- Windows 交付只保留一个固定目录 `PicaComic-Windows/`，**禁止再创建带版本号的 Windows 交付目录**。
+- 每次发新版本必须清空覆盖 `PicaComic-Windows/` 内全部文件；桌面快捷方式只建一次，指向其中 `pica_comic.exe`。
+- 覆盖前确认 `data/` 层级完整（`data/flutter_assets`、`data/app.so`、`data/icudtl.dat`）；PowerShell 5.1 的 `Copy-Item -Path "$dir\*" -Recurse` 会扁平化子目录，用 robocopy。
+- Android 安装包仍按 `PicaComic-Android-<版本>/` 分目录，不做合并。
