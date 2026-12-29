@@ -28,7 +28,7 @@ export ANDROID_HOME="D:/A-02-APP/00-AI-APP/00-SDK/android-sdk"
 export GRADLE_USER_HOME="D:/A-02-APP/00-AI-APP/00-SDK/gradle-home"
 flutter build apk --release
 ```
-- 交付目录（git 忽略）：`PicaComic-Windows-5.1.4/`、`PicaComic-Android-5.1.4/`。
+- 交付目录（git 忽略）：`PicaComic-Windows-5.1.5/`、`PicaComic-Android-5.1.5/`（5.1.4 旧目录保留作回退）。
 - 发布：`gh release create v<版本> <产物>` 或触发 Actions 自动发布。
 
 ## 已完成与提交号
@@ -38,11 +38,12 @@ flutter build apk --release
 - `cb577ac1`：修复 Windows CI 在 MSVC 14.52 下的实验性协程弃用报错。
 - `4998e1c0`：修复 Android CI 产物文件名变量大小写。
 - Release `v5.1.4` 已发布，含 3 个签名 APK + Windows zip；Actions `52524356123` 双平台构建与发布全绿。
-- 同步前完整备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_1942_v4.9.3_同步编译前/`（含 `master-before-sync.bundle`）。
+- `4fba9a5e`：5.1.5+46210，关闭 R8 裁剪（`minifyEnabled false` / `shrinkResources false` / `android.enableR8.fullMode=false`）修复 Android 启动即闪退（`androidx.startup.InitializationProvider` → `WorkDatabase` 反射实例化失败）；本地双平台重编成功并发布 `v5.1.5`。
+- 同步前完整备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_1942_v4.9.3_同步编译前/`（含 `master-before-sync.bundle`）；本次修复前备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_2352_v5.1.4_修复Android启动R8崩溃前/`。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- Windows 与 Android 双平台 Release 产物已本地编译并上传至 `v5.1.4`。
+- 当前版本 5.1.5+46210；Windows 与 Android 双平台产物已本地编译并发布到 `v5.1.5`。
 
 ## 约定与坑
 - 任何修改必须递增版本号（补丁位），提交信息写明版本变化；同步更新 `pubspec.yaml`、`lib/foundation/def.dart`、`lib/request/config/api_endpoints.dart`。
@@ -52,7 +53,8 @@ flutter build apk --release
 - Git 必须开启 `core.longpaths=true`，否则 Windows Pub Cache 中长路径 Java 文件会静默丢失。
 - Flutter 3.50.4 Windows 构建需预创建 `.plugin_symlinks` 目录联接（绕过开发者模式）。
 - `pubspec.yaml` 末尾需临时追加 `fonts: font` 才能构建 Windows，构建后恢复。
-- AGP 9 需 `android/gradle.properties` 中 `kotlin.incremental=false`、`android.r8.optimizedResourceShrinking=false`；Pub Cache 插件需补丁 `proguard-android-optimize.txt` 与统一 `compileSdk 36`（CI workflow 已自动执行）。
+- AGP 9 需 `android/gradle.properties` 中 `kotlin.incremental=false`、`android.r8.optimizedResourceShrinking=false`、`android.enableR8.fullMode=false`；Pub Cache 插件需补丁 `proguard-android-optimize.txt` 与统一 `compileSdk 36`（CI workflow 已自动执行）。
+- **AGP 9.3 R8 full mode 会破坏 WorkManager/Room 反射**：`android/app/build.gradle` release 必须保留 `minifyEnabled false`、`shrinkResources false`，否则启动即崩（`Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName`）。
 
 ## 待办
-- 手机端实际安装 APK 并确认应用内更新指向本 fork Release（已通过 API 与签名校验）。
+- 手机端实际安装 `v5.1.5` APK 确认可正常进入主界面，并验证应用内更新指向本 fork Release（API 与签名已校验）。
