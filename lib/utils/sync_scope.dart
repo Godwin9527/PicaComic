@@ -50,7 +50,7 @@ const List<SyncScopeGroup> syncScopeGroups = [
     description: '漫画列表、探索/分类/收藏页面、搜索与内容筛选、屏蔽词与标签',
     settingIndices: [
       1, 11, 23, 25, 44, 59, 62, 63, 66, 67, 68, 69, 72, 73, 74, 77, 83, 93, 94,
-      97
+      97, 115, 116
     ],
     appdataKeys: ['blockingKeywords', 'favoriteTags'],
   ),
@@ -105,7 +105,7 @@ const List<SyncScopeGroup> syncScopeGroups = [
     id: 'app',
     title: 'APP',
     description: '启动检查更新与签到、截图/生物识别、下载目录与并行、缓存限制、更新源等应用设置',
-    settingIndices: [2, 10, 12, 13, 22, 24, 26, 34, 35, 61, 79, 90, 105],
+    settingIndices: [2, 10, 12, 13, 22, 24, 26, 34, 35, 61, 79, 90, 105, 114],
   ),
   SyncScopeGroup(
     id: 'network',
@@ -215,7 +215,7 @@ List<int> uncoveredSyncSettingIndices() {
     covered.addAll(group.settingIndices);
   }
   return [
-    for (var i = 0; i < 113; i++)
+    for (var i = 0; i < 117; i++)
       if (!covered.contains(i) && !alwaysSyncSettingIndices.contains(i)) i
   ];
 }

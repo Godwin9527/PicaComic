@@ -293,6 +293,8 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   _SettingsSearchEntry("标签屏蔽", 4, keywords: ["block", "filter", "tag"]),
   _SettingsSearchEntry("评论关键词屏蔽", 4, keywords: ["block"]),
   _SettingsSearchEntry("默认搜索目标", 4, keywords: ["search"]),
+  _SettingsSearchEntry("自动打开数字 ID", 4, keywords: ["search", "id", "数字"]),
+  _SettingsSearchEntry("数字 ID 优先源", 4, keywords: ["search", "id", "数字", "优先"]),
   _SettingsSearchEntry("自动语言筛选", 4, keywords: ["language"]),
   _SettingsSearchEntry(
     "语言筛选适用的源",

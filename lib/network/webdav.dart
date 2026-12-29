@@ -546,7 +546,14 @@ class Webdav {
     }
   }
 
-  /// 启动/回到前台时的自动同步：弹出带步骤明细的进度弹窗，结束后保留结果。
+  /// 数据同步页「显示同步过程与结果」开关（设置 114，随同步包同步）。
+  static bool get showSyncDialog =>
+      appdata.settings.length <= 114 || appdata.settings[114] != '0';
+
+  /// 启动/回到前台时的自动同步。
+  ///
+  /// 开启「显示同步过程与结果」时弹出带步骤明细的进度弹窗，结束后保留结果由用户确定；
+  /// 关闭时在后台静默执行，成功/无变化不提示，失败仍弹出详细错误对话框。
   static Future<void> syncData() async {
     if (_autoSyncRunning) {
       return;
@@ -560,15 +567,27 @@ class Webdav {
     }
     _autoSyncRunning = true;
     try {
-      final controller = showSyncProgressDialog(context);
-      final outcome = await downloadData(null, false, true);
-      if (controller.hidden && App.globalContext != null) {
-        showToast(
-          message: outcome.toastMessage,
-          icon: Icon(outcome.success
-              ? Icons.cloud_done_outlined
-              : Icons.error_outline),
-        );
+      if (showSyncDialog) {
+        final controller = showSyncProgressDialog(context);
+        final outcome = await downloadData(null, false, true);
+        if (controller.hidden && App.globalContext != null) {
+          showToast(
+            message: outcome.toastMessage,
+            icon: Icon(outcome.success
+                ? Icons.cloud_done_outlined
+                : Icons.error_outline),
+          );
+        }
+      } else {
+        final outcome = await downloadData(null, false, true);
+        if (!outcome.success && App.globalContext != null) {
+          try {
+            await showSyncResultDialog(App.globalContext!, outcome);
+          } catch (e) {
+            LogManager.addLog(
+                LogLevel.warning, 'Sync', '显示同步失败详情弹窗失败：$e');
+          }
+        }
       }
     } finally {
       _autoSyncRunning = false;

@@ -64,6 +64,74 @@ Widget buildExploreSettings(BuildContext context, bool popUp) {
           appdata.updateSettings();
         },
       ),
+      StatefulBuilder(
+        builder: (context, setState) {
+          final idSources = <ComicSource>[];
+          for (final source in ComicSource.sources) {
+            if (source.idMatcher != null) {
+              idSources.add(source);
+            }
+          }
+          final preferredKey = appdata.settings.length > 116
+              ? appdata.settings[116].trim()
+              : '';
+          final preferredIndex =
+              idSources.indexWhere((s) => s.key == preferredKey) + 1;
+          final preferredSource =
+              preferredIndex > 0 ? idSources[preferredIndex - 1] : null;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SwitchSetting(
+                title: "自动打开数字 ID",
+                subTitle: "开启后，直接搜索命中的数字 ID 会直接打开对应漫画详情页，而不是进入搜索结果页",
+                icon: const Icon(Icons.tag),
+                settingsIndex: 115,
+              ),
+              SelectSetting(
+                leading: const Icon(Icons.star_outline),
+                title: "数字 ID 优先源",
+                values: [
+                  "不指定".tl,
+                  for (final s in idSources) "${s.name.tl} (${s.key})",
+                ],
+                initialValue: preferredIndex,
+                onChanged: (i) {
+                  while (appdata.settings.length <= 116) {
+                    appdata.settings.add("");
+                  }
+                  appdata.settings[116] = i == 0 ? "" : idSources[i - 1].key;
+                  appdata.updateSettings();
+                  setState(() {});
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: Text(
+                  preferredSource == null
+                      ? "当前优先源：不指定".tl
+                      : "当前优先源：${preferredSource.name.tl}（${preferredSource.key}）",
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Text(
+                  "数字 ID 搜索说明：\n"
+                  "1. 仅当直接搜索（按回车、点搜索按钮或点搜索历史）的输入匹配某个漫画源声明的「数字 ID 规则」时生效；带空格的多词标签搜索、链接不受影响。\n"
+                  "2. 数字 ID 规则由各漫画源自行声明，例如 JM：纯数字或 jm+数字；NHentai：纯数字、nh+数字或 nhentai+数字。「数字 ID 优先源」下拉列表只显示声明了 ID 规则的源。\n"
+                  "3. 「自动打开数字 ID」开启：命中时不再进入搜索结果页，直接打开所选源的漫画详情页。关闭：仍进入搜索结果页，但使用选定的优先源去搜索。\n"
+                  "4. 「数字 ID 优先源」只在本次命中的源中生效：优先源也命中时排在建议列表第一位并标注，同时作为直接搜索默认使用的源；选择「不指定」或优先源不匹配本次输入时，使用建议列表第一个（即源列表原始顺序的第一个匹配源）。\n"
+                  "5. 建议列表始终保留：输入时仍会列出全部匹配的数字 ID 源，可随时手动点击其他源打开对应漫画。\n"
+                  "6. 开启「聚合搜索」时，数字 ID 规则优先于聚合搜索；未命中数字 ID 规则时仍按聚合搜索处理。\n"
+                  "7. 这两项设置随同步包同步（属于同步范围「浏览」分组）。",
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
       SwitchSetting(
         title: "启用侧边翻页栏".tl,
         icon: const Icon(Icons.border_right),

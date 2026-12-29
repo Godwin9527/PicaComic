@@ -443,6 +443,21 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
             appdata.writeImplicitData();
           },
         ),
+        _switchRow(
+          title: "显示同步过程与结果",
+          subtitle:
+              "开启后，启动时的自动同步会弹出进度与结果窗口；关闭后自动同步在后台静默执行，成功不提示，失败仍弹出详细错误信息。此开关随同步包同步到其他设备；手动同步的结果始终显示。",
+          value: Webdav.showSyncDialog,
+          onChanged: (v) {
+            while (appdata.settings.length <= 114) {
+              appdata.settings.add("");
+            }
+            appdata.settings[114] = v ? '1' : '0';
+            // 该开关随同步包同步
+            appdata.updateSettings();
+            setState(() {});
+          },
+        ),
         const SizedBox(height: 4),
         _operationSelector(),
         const SizedBox(height: 8),

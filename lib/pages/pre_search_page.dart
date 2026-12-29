@@ -300,12 +300,86 @@ class PreSearchPage extends StatelessWidget {
 
   final FocusNode _focusNode = FocusNode();
 
+  /// 匹配数字 ID 的漫画源（按源列表原始顺序）。
+  List<ComicSource> matchedIdSources(String text) {
+    final keyword = text.trim();
+    if (keyword.isEmpty || keyword.contains(RegExp(r'\s'))) {
+      return [];
+    }
+    return ComicSource.sources
+        .where((s) => s.idMatcher?.hasMatch(keyword) ?? false)
+        .toList();
+  }
+
+  /// 命中的源中选出默认源：优先源命中则用它，否则用建议列表第一个。
+  String? resolveIdSourceKey(List<ComicSource> matched) {
+    if (matched.isEmpty) return null;
+    final preferred = appdata.settings.length > 116
+        ? appdata.settings[116].trim()
+        : '';
+    if (preferred.isNotEmpty) {
+      for (final s in matched) {
+        if (s.key == preferred) return s.key;
+      }
+    }
+    return matched.first.key;
+  }
+
+  bool get autoOpenNumericId =>
+      appdata.settings.length > 115 && appdata.settings[115] == '1';
+
+  List<String> defaultOptionsOf(ComicSource source) {
+    final options = source.searchPageData?.searchOptions;
+    if (options == null) return [];
+    return List.generate(options.length, (i) => options[i].defaultValue);
+  }
+
   void search([String? s, String? type]) {
     if (comicSources.isEmpty) return;
-    var keyword = (s ?? controller.text).trim();
+    final rawKeyword = (s ?? controller.text).trim();
 
     HistoryManager.addSearchHistory(s ?? controller.text);
 
+    // 数字 ID：按各源声明的 idMatcher 匹配，优先于聚合搜索
+    if (type == null) {
+      final matched = matchedIdSources(rawKeyword);
+      final chosenKey = resolveIdSourceKey(matched);
+      if (chosenKey != null) {
+        final context = App.mainNavigatorKey!.currentContext!;
+        if (autoOpenNumericId) {
+          context.to(
+            () => ComicPage(
+              sourceKey: chosenKey,
+              id: rawKeyword,
+            ),
+          );
+          return;
+        }
+        final chosen = ComicSource.find(chosenKey);
+        if (chosen != null && chosen.searchPageData != null) {
+          var keyword = rawKeyword;
+          if (searchController.language != null &&
+              chosen.searchPageData!.enableLanguageFilter) {
+            final languagePattern = RegExp(r'\s*language:\w+');
+            keyword = keyword.replaceAll(languagePattern, '').trim();
+            keyword += " language:${searchController.language}";
+          }
+          final options = chosenKey == searchController.target
+              ? searchController.options
+              : defaultOptionsOf(chosen);
+          context.to(
+            () => SearchResultPage(
+              keyword: keyword,
+              sourceKey: chosenKey,
+              options: options,
+            ),
+          );
+          return;
+        }
+      }
+    }
+
+    var keyword = rawKeyword;
     if (searchController.language != null &&
         searchController.searchPageData.enableLanguageFilter) {
       // 在添加语言筛选前，先移除掉可能存在的 language: 部分
@@ -346,13 +420,17 @@ class PreSearchPage extends StatelessWidget {
     if (canHandle(controller.text)) {
       suggestions.add(Pair("**URL**", TranslationType.other));
     } else {
-      var text = controller.text;
-
-      for (var comicSource in ComicSource.sources) {
-        if (comicSource.idMatcher?.hasMatch(text) ?? false) {
-          suggestions
-              .add(Pair("**${comicSource.key}**", TranslationType.other));
+      final matched = matchedIdSources(controller.text);
+      final preferredKey = resolveIdSourceKey(matched);
+      if (preferredKey != null) {
+        final idx = matched.indexWhere((s) => s.key == preferredKey);
+        if (idx > 0) {
+          matched.insert(0, matched.removeAt(idx));
         }
+      }
+      for (final comicSource in matched) {
+        suggestions
+            .add(Pair("**${comicSource.key}**", TranslationType.other));
       }
     }
 
@@ -658,9 +736,15 @@ class PreSearchPage extends StatelessWidget {
               if (comicSource == null) {
                 return const SizedBox();
               }
+              final preferredKey = appdata.settings.length > 116
+                  ? appdata.settings[116].trim()
+                  : '';
+              final isPreferred = preferredKey == key;
               return ListTile(
                 leading: const Icon(Icons.link),
-                title: Text("${"打开漫画".tl}: ${comicSource.name}"),
+                title: Text(
+                  "${"打开漫画".tl}: ${comicSource.name}${isPreferred ? "（数字 ID 优先源）" : ""}",
+                ),
                 subtitle: Text(
                   controller.text,
                   maxLines: 1,
