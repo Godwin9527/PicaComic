@@ -83,7 +83,10 @@ android {
 
     buildTypes {
         release {
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // R8 full mode under AGP 9 strips WorkManager/Room reflection metadata,
+            // causing startup crash in androidx.startup.InitializationProvider.
+            minifyEnabled false
+            shrinkResources false
             signingConfig signingConfigs.release
             applicationVariants.all { variant ->
                 variant.outputs.all { output ->
