@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:pica_comic/base.dart';
 import 'package:pica_comic/components/components.dart';
-import 'package:pica_comic/request/clients/download_http_client.dart';
+import 'package:pica_comic/network/update.dart';
+import 'package:pica_comic/request/core/dio_factory.dart';
 import 'package:pica_comic/request/config/api_endpoints.dart';
 import 'package:pica_comic/services/logging/logger.dart';
 import 'package:pica_comic/utils/date_time.dart';
@@ -24,7 +26,6 @@ class AppUpdaterHistoryPage extends StatefulWidget {
 }
 
 class _AppUpdaterHistoryPageState extends State<AppUpdaterHistoryPage> {
-  final DownloadHttpClient _downloadClient = DownloadHttpClient.instance;
   final ScrollController _scrollController = ScrollController();
   static const int _pageSize = 20;
 
@@ -63,28 +64,36 @@ class _AppUpdaterHistoryPageState extends State<AppUpdaterHistoryPage> {
   }
 
   Future<_ReleasePageResult> _fetchReleasePage(int page) async {
-    final res = await _downloadClient
-        .getPlain('${ApiEndpoints.appReleases}?per_page=$_pageSize&page=$page');
-    if (res.error) {
-      throw Exception(res.errorMessageWithoutNull);
+    try {
+      final response = await DioFactory.downloadDio.get<String>(
+        '${ApiEndpoints.appReleases}?per_page=$_pageSize&page=$page',
+        options: Options(
+          responseType: ResponseType.plain,
+          headers: const {'accept': 'application/vnd.github+json'},
+        ),
+      );
+      final data = json.decode(response.data ?? '');
+      if (data is! List) {
+        throw const FormatException('历史版本接口返回的不是列表');
+      }
+
+      final rawItems = data.whereType<Map>().toList();
+      final releases = rawItems
+          .map((item) =>
+              _ReleaseHistoryItem.fromJson(Map<String, dynamic>.from(item)))
+          .where((item) => !item.draft)
+          .toList();
+
+      return _ReleasePageResult(
+        releases: releases,
+        hasMore: rawItems.length >= _pageSize,
+      );
+    } on DioException catch (e) {
+      throw UpdateFetchException(
+          'GitHub API 请求失败：${describeUpdateException(e)}');
+    } on FormatException catch (e) {
+      throw UpdateFetchException('响应数据解析失败：${e.message}');
     }
-
-    final data = json.decode(res.data);
-    if (data is! List) {
-      throw Exception('无效的版本历史响应');
-    }
-
-    final rawItems = data.whereType<Map>().toList();
-    final releases = rawItems
-        .map((item) =>
-            _ReleaseHistoryItem.fromJson(Map<String, dynamic>.from(item)))
-        .where((item) => !item.draft)
-        .toList();
-
-    return _ReleasePageResult(
-      releases: releases,
-      hasMore: rawItems.length >= _pageSize,
-    );
   }
 
   Future<void> _loadReleases() async {
@@ -118,7 +127,7 @@ class _AppUpdaterHistoryPageState extends State<AppUpdaterHistoryPage> {
       }
       setState(() {
         _loading = false;
-        _errorMessage = e.toString();
+        _errorMessage = describeUpdateException(e);
       });
     }
   }
@@ -153,7 +162,8 @@ class _AppUpdaterHistoryPageState extends State<AppUpdaterHistoryPage> {
       setState(() {
         _loadingMore = false;
       });
-      KazumiDialog.showToast(message: '加载更多历史版本失败');
+      KazumiDialog.showToast(
+          message: '加载更多历史版本失败：${describeUpdateException(e)}');
     }
   }
 
@@ -422,6 +432,12 @@ class _AppUpdaterHistoryPageState extends State<AppUpdaterHistoryPage> {
                 onPressed: _loadReleases,
                 child: const Text('重试'),
               ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () =>
+                    AppUrlLauncher.launchExternalUrl(kProjectReleasesPageUrl),
+                child: const Text('前往 GitHub 发布页查看'),
+              ),
             ],
           ),
         ),
@@ -534,6 +550,12 @@ class _AppUpdaterHistoryPageState extends State<AppUpdaterHistoryPage> {
               FilledButton(
                 onPressed: _loadReleases,
                 child: const Text('重试'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () =>
+                    AppUrlLauncher.launchExternalUrl(kProjectReleasesPageUrl),
+                child: const Text('前往 GitHub 发布页查看'),
               ),
             ],
           ),

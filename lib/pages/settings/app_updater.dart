@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:pica_comic/request/core/dio_factory.dart';
+import 'package:pica_comic/network/update.dart';
 import 'package:pica_comic/bean/dialog/dialog_helper.dart';
 import 'package:pica_comic/request/clients/download_http_client.dart';
 import 'package:pica_comic/request/config/api_endpoints.dart';
@@ -17,6 +20,70 @@ import 'package:pica_comic/utils/crypto.dart';
 import 'package:pica_comic/utils/app_url_launcher.dart';
 import 'package:pica_comic/foundation/platform_utils.dart';
 import 'package:pica_comic/utils/version.dart';
+
+/// 检查更新请求失败（带具体原因，便于直接展示给用户）
+class UpdateFetchException implements Exception {
+  final String message;
+  const UpdateFetchException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// 把网络/接口异常翻译成可读的具体原因。
+String describeUpdateException(Object error) {
+  if (error is UpdateFetchException) return error.message;
+  if (error is DioException) {
+    final status = error.response?.statusCode;
+    if (status != null) {
+      final body = error.response?.data?.toString() ?? '';
+      if (status == 403) {
+        if (body.toLowerCase().contains('rate limit')) {
+          return 'GitHub API 限流（HTTP 403，未登录请求每 IP 每小时最多 60 次；可换网络重试或等待约 1 小时）';
+        }
+        return 'GitHub API 拒绝请求（HTTP 403）';
+      }
+      if (status == 404) return 'GitHub API 返回 404（未找到发布信息）';
+      if (status == 429) return 'GitHub API 请求过于频繁（HTTP 429）';
+      if (status >= 500) return 'GitHub 服务器异常（HTTP $status）';
+      return 'HTTP 状态码 $status';
+    }
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+        return '连接超时（15 秒内未建立连接）';
+      case DioExceptionType.sendTimeout:
+        return '发送请求超时';
+      case DioExceptionType.receiveTimeout:
+        return '等待响应超时（30 秒内未收到响应）';
+      case DioExceptionType.connectionError:
+        return '无法连接服务器（网络不可用或被拦截）';
+      case DioExceptionType.badCertificate:
+        return 'TLS 证书校验失败';
+      case DioExceptionType.cancel:
+        return '请求已取消';
+      case DioExceptionType.badResponse:
+        return '服务器返回异常响应';
+      case DioExceptionType.transformTimeout:
+        return '数据转换超时';
+      case DioExceptionType.unknown:
+        final inner = error.error;
+        if (inner is SocketException) {
+          return '网络连接失败：${inner.message}（${inner.osError?.message ?? '无法访问服务器'}）';
+        }
+        if (inner is HandshakeException) {
+          return 'TLS 握手失败：${inner.message}';
+        }
+        return inner?.toString() ?? error.message ?? '未知网络错误';
+    }
+  }
+  if (error is SocketException) {
+    return '网络连接失败：${error.message}（${error.osError?.message ?? '无法访问服务器'}）';
+  }
+  if (error is HandshakeException) return 'TLS 握手失败：${error.message}';
+  if (error is FormatException) return '响应数据解析失败：${error.message}';
+  if (error is TimeoutException) return '请求超时';
+  return error.toString();
+}
 
 /// 安装类型枚举
 enum InstallationType {
@@ -42,6 +109,12 @@ class UpdateInfo {
   final List<InstallationType> availableInstallationTypes;
   final List<dynamic> assets;
 
+  /// 是否来自「发布页重定向」回退（GitHub API 不可用时）
+  final bool fromReleasePageFallback;
+
+  /// 回退时记录的 GitHub API 失败原因
+  final String? fallbackReason;
+
   UpdateInfo({
     required this.version,
     required this.description,
@@ -51,6 +124,8 @@ class UpdateInfo {
     this.installationType,
     this.availableInstallationTypes = const [],
     this.assets = const [],
+    this.fromReleasePageFallback = false,
+    this.fallbackReason,
   });
 
   /// 获取默认的安装类型（第一个可用类型）
@@ -351,7 +426,7 @@ class AutoUpdater {
       final data = await _latestRelease();
 
       if (!data.containsKey('tag_name')) {
-        throw Exception('无效的响应数据');
+        throw const UpdateFetchException('返回数据缺少版本号字段（tag_name）');
       }
 
       final remoteVersion = data['tag_name'] as String;
@@ -371,6 +446,8 @@ class AutoUpdater {
           // 保持兼容性
           availableInstallationTypes: availableTypes,
           assets: data['assets'] ?? [],
+          fromReleasePageFallback: data['fallback_from_web'] == true,
+          fallbackReason: data['fallback_reason'] as String?,
         );
       }
 
@@ -381,16 +458,88 @@ class AutoUpdater {
     }
   }
 
+  /// 获取最新 Release 信息。
+  ///
+  /// 优先走 GitHub API（信息完整，含资产与 sha256）；失败（如未认证 API
+  /// 限流 403 或网络不可达）时回退到发布页 [kProjectLatestReleaseUrl] 的
+  /// 302 重定向，从 Location 解析版本号（不消耗 API 配额，仅能拿到版本）。
   Future<Map<String, dynamic>> _latestRelease() async {
-    final res = await _downloadClient.getPlain(ApiEndpoints.latestAppMirror);
-    if (res.error) {
-      throw Exception(res.errorMessageWithoutNull);
+    Object? apiError;
+    try {
+      return await _fetchLatestReleaseFromApi();
+    } catch (e) {
+      apiError = e;
+      KazumiLogger().w(
+          'Update: GitHub API failed, falling back to release page',
+          error: e);
     }
-    final data = json.decode(res.data);
-    if (data is! Map) {
-      throw Exception('Invalid update response');
+
+    final apiReason = describeUpdateException(apiError);
+    try {
+      final fallback = await _fetchLatestReleaseFromReleasePage();
+      return {
+        ...fallback,
+        'fallback_from_web': true,
+        'fallback_reason': apiReason,
+      };
+    } catch (e) {
+      final webReason = describeUpdateException(e);
+      throw UpdateFetchException(
+          'GitHub API：$apiReason；发布页：$webReason');
     }
-    return Map<String, dynamic>.from(data);
+  }
+
+  Future<Map<String, dynamic>> _fetchLatestReleaseFromApi() async {
+    try {
+      final response = await DioFactory.downloadDio.get<String>(
+        ApiEndpoints.latestAppMirror,
+        options: Options(
+          responseType: ResponseType.plain,
+          receiveTimeout: const Duration(seconds: 15),
+          headers: const {'accept': 'application/vnd.github+json'},
+        ),
+      );
+      final data = json.decode(response.data ?? '');
+      if (data is! Map) {
+        throw const FormatException('返回内容不是 JSON 对象');
+      }
+      return Map<String, dynamic>.from(data);
+    } on DioException catch (e) {
+      throw UpdateFetchException(describeUpdateException(e));
+    } on FormatException catch (e) {
+      throw UpdateFetchException('响应数据解析失败：${e.message}');
+    }
+  }
+
+  /// 不跟随重定向请求发布页，从 `Location` 中解析 tag。
+  Future<Map<String, dynamic>> _fetchLatestReleaseFromReleasePage() async {
+    final response = await DioFactory.downloadDio.get<String>(
+      kProjectLatestReleaseUrl,
+      options: Options(
+        responseType: ResponseType.plain,
+        followRedirects: false,
+        receiveTimeout: const Duration(seconds: 15),
+        validateStatus: (status) => status != null && status < 400,
+        headers: const {'user-agent': 'PicaComic-Updater'},
+      ),
+    );
+    final location = response.headers.value('location');
+    final segments = location == null
+        ? const <String>[]
+        : Uri.tryParse(location)?.pathSegments ?? const <String>[];
+    final tagIndex = segments.indexOf('tag');
+    if (tagIndex < 0 || tagIndex + 1 >= segments.length) {
+      throw UpdateFetchException(location == null
+          ? '发布页未返回重定向（HTTP ${response.statusCode}）'
+          : '发布页重定向地址中没有版本号：$location');
+    }
+    return {
+      'tag_name': segments[tagIndex + 1],
+      'html_url': kProjectLatestReleaseUrl,
+      'body': '',
+      'published_at': '',
+      'assets': const <dynamic>[],
+    };
   }
 
   /// 自动检查更新（仅在启用自动更新时）
@@ -428,7 +577,31 @@ class AutoUpdater {
         KazumiDialog.showToast(message: '当前已经是最新版本！');
       }
     } catch (e) {
-      KazumiDialog.showToast(message: '检查更新失败');
+      KazumiLogger().e('Update: manual check failed', error: e);
+      final reason = describeUpdateException(e);
+      KazumiDialog.show(
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('检查更新失败'),
+            content: SingleChildScrollView(
+              child: SelectableText('具体原因：$reason'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => KazumiDialog.dismiss(),
+                child: const Text('确定'),
+              ),
+              TextButton(
+                onPressed: () {
+                  KazumiDialog.dismiss();
+                  AppUrlLauncher.launchExternalUrl(kProjectReleasesPageUrl);
+                },
+                child: const Text('打开发布页'),
+              ),
+            ],
+          );
+        },
+      );
     }
   }
 
@@ -438,8 +611,83 @@ class AutoUpdater {
     await _downloadUpdateWithType(updateInfo, selectedType);
   }
 
+  /// 回退模式（GitHub API 不可用）下的更新对话框：
+  /// 只能确认版本号，更新方式为浏览器打开发布页手动下载。
+  void _showReleasePageFallbackDialog(UpdateInfo info,
+      {required bool isAutoCheck}) {
+    final pageUrl =
+        info.releaseNotes.isNotEmpty ? info.releaseNotes : kProjectLatestReleaseUrl;
+    KazumiDialog.show(
+      builder: (context) {
+        return AlertDialog(
+          title: Text('发现新版本 ${info.version}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('GitHub API 当前不可用，已通过发布页确认有新版本。'),
+                const SizedBox(height: 8),
+                Text(
+                  'API 失败原因：${info.fallbackReason ?? '未知'}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                    '点击「打开发布页面」在浏览器中下载对应安装包（Android APK / Windows ZIP），下载后直接安装即可覆盖当前版本。'),
+                const SizedBox(height: 8),
+                Text(
+                  '当前版本：$appVersion',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (isAutoCheck)
+              TextButton(
+                onPressed: () {
+                  appdata.settings[2] = "0";
+                  appdata.updateSettings();
+                  KazumiDialog.dismiss();
+                  KazumiDialog.showToast(message: '已关闭自动更新');
+                },
+                child: Text(
+                  '关闭自动更新',
+                  style: TextStyle(color: Theme.of(context).colorScheme.outline),
+                ),
+              ),
+            TextButton(
+              onPressed: () {
+                appdata.writeLastCheckUpdate(
+                  DateTime.now().millisecondsSinceEpoch,
+                );
+                KazumiDialog.dismiss();
+              },
+              child: Text(
+                '稍后提醒',
+                style: TextStyle(color: Theme.of(context).colorScheme.outline),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                KazumiDialog.dismiss();
+                AppUrlLauncher.launchExternalUrl(pageUrl);
+              },
+              child: const Text('打开发布页面'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   /// 显示更新对话框
   void _showUpdateDialog(UpdateInfo updateInfo, {bool isAutoCheck = false}) {
+    if (updateInfo.fromReleasePageFallback) {
+      _showReleasePageFallbackDialog(updateInfo, isAutoCheck: isAutoCheck);
+      return;
+    }
     KazumiDialog.show(
       builder: (context) {
         final dialogActions = <Widget>[

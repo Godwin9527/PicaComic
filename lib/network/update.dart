@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:pica_comic/base.dart';
 import 'package:pica_comic/network/app_dio.dart';
 
@@ -17,6 +16,7 @@ String get kProjectIssuesUrl => "$kProjectRepoUrl/issues";
 String get kProjectReleasesApiUrl =>
     "https://api.github.com/repos/Godwin9527/PicaComic/releases";
 String get kProjectLatestReleaseApiUrl => "$kProjectReleasesApiUrl/latest";
+String get kProjectReleasesPageUrl => "$kProjectRepoUrl/releases";
 String get kProjectLatestReleaseUrl => "$kProjectRepoUrl/releases/latest";
 String get kComicSourceRepositoryUrl => _useCodeberg
     ? _codebergComicSourceRepositoryUrl
