@@ -46,11 +46,11 @@ flutter build apk --release
 - Release `v5.1.5`（tag 指向 `4fba9a5e`）：Actions `52559846463` 四 job 全绿；已手动删除误命名资产 `PicaComic-.apk` 并补传 `PicaComic-5.1.5_sign.apk`，最终 4 个资产（arm64-v8a / x86_64 / 通用 APK + Windows zip）齐全；云端与本地 APK 签名一致（`4a9f3ab7…e377`）。
 - 同步前完整备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_1942_v4.9.3_同步编译前/`（含 `master-before-sync.bundle`）；本次修复前备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_2352_v5.1.4_修复Android启动R8崩溃前/`。
 - `5dab80cb`：5.1.5+46210，Windows 交付改为固定单文件夹 `PicaComic-Windows/`，新增 `update-windows.bat/.ps1`。
-- `5.1.6+46211`：数据同步弹窗改为独立页面，新增加权分组开关（浏览/漫画源/阅读/AI 翻译/图片处理/外观/本地收藏/APP/网络/主页阅读历史/账号与登录/本地漫画库），导出写入 `__PICA_SYNC_SKIP__` 占位并排除对应数据文件，导入按本机开关与占位保留本机值；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0110_v5.1.5_数据同步分组开关改造前/`。
+- `9b518d0b`：5.1.6+46211，数据同步弹窗改为独立页面，新增加权分组开关（浏览/漫画源/阅读/AI 翻译/图片处理/外观/本地收藏/APP/网络/主页阅读历史/账号与登录/本地漫画库），导出写入 `__PICA_SYNC_SKIP__` 占位并排除对应数据文件，导入按本机开关与占位保留本机值；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0110_v5.1.5_数据同步分组开关改造前/`；Actions `52572695272` 四 job 全绿，Release `v5.1.6` 4 资产齐全（arm64 / x86_64 / 通用 APK + Windows zip）。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.6+46211；Windows 与 Android 双平台产物本地已编译，待推送并发布 `v5.1.6`。
+- 当前版本 5.1.6+46211；Windows 与 Android 双平台产物本地已编译，`v5.1.6` 已发布（CI `52572695272` 全绿），`/releases/latest` 已指向 `v5.1.6`。
 
 ## 约定与坑
 - 任何修改必须递增版本号（补丁位），提交信息写明版本变化；同步更新 `pubspec.yaml`、`lib/foundation/def.dart`、`lib/request/config/api_endpoints.dart`。
