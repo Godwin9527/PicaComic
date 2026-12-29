@@ -52,10 +52,12 @@ flutter build apk --release
 - `9b518d0b`：5.1.6+46211，数据同步弹窗改为独立页面，新增加权分组开关（浏览/漫画源/阅读/AI 翻译/图片处理/外观/本地收藏/APP/网络/主页阅读历史/账号与登录/本地漫画库），导出写入 `__PICA_SYNC_SKIP__` 占位并排除对应数据文件，导入按本机开关与占位保留本机值；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0110_v5.1.5_数据同步分组开关改造前/`；Actions `52572695272` 四 job 全绿，Release `v5.1.6` 4 资产齐全（arm64 / x86_64 / 通用 APK + Windows zip）。
 
 - `b6841ca5`：5.1.7+46212，重构 WebDAV 同步可靠性（自动建远程目录、上传成功后才写 `settings[46]`、下载版本比较方向修正、并发串行化、导入期间禁止上传、监控状态持久化）；失败直显原因/建议/技术详情+同步步骤弹窗；历史按时间合并取并集；阅读进度防抖 2 秒上传 + 切后台/退出立即上传；远端旧包保留最近 3 份；各设备保留本机 `settings[45]`；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0212_v5.1.6_同步可靠性与过程可视化改造前/`。
+  - v5.1.7 的 Actions `52590387627`：windows job 成功，android job 在 `:app:checkReleaseDuplicateClasses` 的 JetifyTransform 报 `Java heap space`（`org.gradle.jvmargs=-Xmx2048M` 不足），release 未执行，无 v5.1.7 Release。
+- `72075539`：5.1.8+46213，`android/gradle.properties` 改 `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G` 修复 CI Android 构建 OOM；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0305_v5.1.7_修复CI_Android构建OOM前/`。Actions `52592654095` 四 job 全绿，Release `v5.1.8` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.8。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.7+46212；Windows（已覆盖 `PicaComic-Windows/`）与 Android（`PicaComic-Android-5.1.7/`）双平台产物本地已编译。
+- 当前版本 5.1.8+46213；Windows（已覆盖 `PicaComic-Windows/`）与 Android（`PicaComic-Android-5.1.8/`，versionCode 46213）双平台产物本地已编译；`v5.1.8` 已发布（CI `52592654095` 全绿）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -68,9 +70,11 @@ flutter build apk --release
 - `pubspec.yaml` 末尾需临时追加 `fonts: font` 才能构建 Windows，构建后恢复。
 - AGP 9 需 `android/gradle.properties` 中 `kotlin.incremental=false`、`android.r8.optimizedResourceShrinking=false`、`android.enableR8.fullMode=false`；Pub Cache 插件需补丁 `proguard-android-optimize.txt` 与统一 `compileSdk 36`（CI workflow 已自动执行）。
 - **AGP 9.3 R8 full mode 会破坏 WorkManager/Room 反射**：`android/app/build.gradle` release 必须保留 `minifyEnabled false`、`shrinkResources false`，否则启动即崩（`Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName`）。
+- **Gradle 堆至少 4G**：`org.gradle.jvmargs=-Xmx2048M` 在 GitHub runner 上 jetify Flutter x86_64 引擎 jar 时会 `Java heap space`（5.1.7 CI 实际踩到），必须保持 `-Xmx4G -XX:MaxMetaspaceSize=1G`。
+- `gh` 在仓库内默认解析到 `upstream`（ccbkv）而非 `origin`：所有查询/监听/发布必须显式 `-R Godwin9527/PicaComic`。
 
 ## 待办
-- 手机端实际安装 `v5.1.7` APK（`PicaComic-Android-5.1.7/`），确认数据同步新页面、同步过程/结果弹窗、进度防抖上传与历史合并工作正常，并用应用内「检查更新」验证可升级到后续版本。
+- 手机端实际安装 `v5.1.8` APK（`PicaComic-Android-5.1.8/`），确认数据同步新页面、同步过程/结果弹窗、进度防抖上传与历史合并工作正常，并用应用内「检查更新」验证可升级到后续版本。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
 - Windows 交付只保留一个固定目录 `PicaComic-Windows/`，**禁止再创建带版本号的 Windows 交付目录**。
