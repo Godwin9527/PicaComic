@@ -1,11 +1,11 @@
 import 'package:pica_comic/network/update.dart';
 
 class ApiEndpoints {
-  static const String githubOwner = 'ccbkv';
+  static const String githubOwner = 'Godwin9527';
   static const String githubRepo = 'PicaComic';
 
   /// 当前版本
-  static const String version = '5.1.3';
+  static const String version = '5.1.4';
 
   /// 规则API级别
   static const int apiLevel = 7;

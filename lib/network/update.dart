@@ -12,13 +12,10 @@ const _githubComicSourceRepositoryUrl =
 const _codebergComicSourceRepositoryUrl =
     "https://codeberg.org/ccbkv/pica_configs/raw/branch/master/";
 
-String get kProjectRepoUrl => _useCodeberg
-    ? "https://codeberg.org/ccbkv/PicaComic"
-    : "https://github.com/ccbkv/PicaComic";
+String get kProjectRepoUrl => "https://github.com/Godwin9527/PicaComic";
 String get kProjectIssuesUrl => "$kProjectRepoUrl/issues";
-String get kProjectReleasesApiUrl => _useCodeberg
-    ? "https://codeberg.org/api/v1/repos/ccbkv/PicaComic/releases"
-    : "https://api.github.com/repos/ccbkv/PicaComic/releases";
+String get kProjectReleasesApiUrl =>
+    "https://api.github.com/repos/Godwin9527/PicaComic/releases";
 String get kProjectLatestReleaseApiUrl => "$kProjectReleasesApiUrl/latest";
 String get kProjectLatestReleaseUrl => "$kProjectRepoUrl/releases/latest";
 String get kComicSourceRepositoryUrl => _useCodeberg
