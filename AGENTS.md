@@ -39,6 +39,9 @@ flutter build apk --release
 - `4998e1c0`：修复 Android CI 产物文件名变量大小写。
 - Release `v5.1.4` 已发布，含 3 个签名 APK + Windows zip；Actions `52524356123` 双平台构建与发布全绿。
 - `4fba9a5e`：5.1.5+46210，关闭 R8 裁剪（`minifyEnabled false` / `shrinkResources false` / `android.enableR8.fullMode=false`）修复 Android 启动即闪退（`androidx.startup.InitializationProvider` → `WorkDatabase` 反射实例化失败）；本地双平台重编成功并发布 `v5.1.5`。
+- `3e4cc83c`：更新 `AGENTS.md` 记录 R8 崩溃修复。
+- `ecbbcea9`：修复 workflow 通用 APK 命名变量边界（`$VER_sign` → `${VER}_sign`，否则产出 `PicaComic-.apk`）。
+- Release `v5.1.5`（tag 指向 `4fba9a5e`）：Actions `52559846463` 四 job 全绿；已手动删除误命名资产 `PicaComic-.apk` 并补传 `PicaComic-5.1.5_sign.apk`，最终 4 个资产（arm64-v8a / x86_64 / 通用 APK + Windows zip）齐全；云端与本地 APK 签名一致（`4a9f3ab7…e377`）。
 - 同步前完整备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_1942_v4.9.3_同步编译前/`（含 `master-before-sync.bundle`）；本次修复前备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_2352_v5.1.4_修复Android启动R8崩溃前/`。
 
 ## 当前状态
