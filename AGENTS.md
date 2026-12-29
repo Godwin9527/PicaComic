@@ -34,7 +34,10 @@ flutter build apk --release
 ## 已完成与提交号
 - `f656aa86`：上游 `ccbkv/PicaComic` 同步点（5.1.3+46208）。
 - `efe8bd62`：5.1.4+46209，更新源指向本 fork，初版双平台 Actions。
-- 后续提交：修复 Android 构建链（Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20 / NDK 28.2.13676358 / compileSdk 36 / CMake 3.22.1 / JDK 21 / R8 / Kotlin 增量缓存），并发布 `v5.1.4` Release。
+- `01f2e0d8`：补齐 Android 构建链（Gradle 9.5 / AGP 9.3.1 / KGP 2.4.20 / NDK 28.2.13676358 / compileSdk 36 / CMake 3.22.1 / JDK 21 / R8 / Kotlin 增量缓存），新增 `AGENTS.md`。
+- `cb577ac1`：修复 Windows CI 在 MSVC 14.52 下的实验性协程弃用报错。
+- `4998e1c0`：修复 Android CI 产物文件名变量大小写。
+- Release `v5.1.4` 已发布，含 3 个签名 APK + Windows zip；Actions `52524356123` 双平台构建与发布全绿。
 - 同步前完整备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_1942_v4.9.3_同步编译前/`（含 `master-before-sync.bundle`）。
 
 ## 当前状态
@@ -52,5 +55,4 @@ flutter build apk --release
 - AGP 9 需 `android/gradle.properties` 中 `kotlin.incremental=false`、`android.r8.optimizedResourceShrinking=false`；Pub Cache 插件需补丁 `proguard-android-optimize.txt` 与统一 `compileSdk 36`（CI workflow 已自动执行）。
 
 ## 待办
-- 验证 GitHub Actions 云端构建与 Release 上传完整通过。
-- 手机端确认 APK 可安装、应用内更新指向本 fork Release。
+- 手机端实际安装 APK 并确认应用内更新指向本 fork Release（已通过 API 与签名校验）。
