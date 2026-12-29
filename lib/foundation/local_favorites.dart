@@ -599,7 +599,7 @@ class LocalFavoritesManager {
   }
 
   Future<void> saveData() async {
-    Webdav.uploadData();
+    Webdav.scheduleUpload();
   }
 
   /// read data from json file or temp db.

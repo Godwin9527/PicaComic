@@ -1,6 +1,7 @@
 import 'package:pica_comic/base.dart';
 import 'package:pica_comic/foundation/state_controller.dart';
 import 'package:pica_comic/network/webdav.dart';
+import 'package:pica_comic/utils/sync_status.dart';
 
 class DataSync extends StateController {
   DataSync._() {
@@ -23,13 +24,17 @@ class DataSync extends StateController {
 
   String? get lastError => _lastError;
 
+  SyncOutcome? _lastOutcome;
+
+  SyncOutcome? get lastOutcome => _lastOutcome;
+
   bool get isEnabled {
     var config = appdata.settings[45];
-    if (config == null || config.toString().isEmpty) {
+    if (config.isEmpty) {
       return false;
     }
-    var configs = config.toString().split(';');
-    return configs.length == 4 && configs[0].isNotEmpty;
+    var configs = config.split(';');
+    return configs.length >= 4 && configs[0].isNotEmpty;
   }
 
   Future<void> uploadData() async {
@@ -40,9 +45,10 @@ class DataSync extends StateController {
     update();
 
     try {
-      var result = await Webdav.uploadData();
-      if (!result) {
-        _lastError = 'Upload failed';
+      var outcome = await Webdav.uploadData();
+      _lastOutcome = outcome;
+      if (!outcome.success) {
+        _lastError = _formatError(outcome);
       }
     } catch (e) {
       _lastError = e.toString();
@@ -60,9 +66,10 @@ class DataSync extends StateController {
     update();
 
     try {
-      var result = await Webdav.downloadData();
-      if (!result) {
-        _lastError = 'Download failed';
+      var outcome = await Webdav.downloadData();
+      _lastOutcome = outcome;
+      if (!outcome.success) {
+        _lastError = _formatError(outcome);
       }
     } catch (e) {
       _lastError = e.toString();
@@ -70,5 +77,16 @@ class DataSync extends StateController {
       _isDownloading = false;
       update();
     }
+  }
+
+  String _formatError(SyncOutcome outcome) {
+    final buffer = StringBuffer(outcome.reason ?? outcome.summary);
+    if (outcome.suggestion != null && outcome.suggestion!.isNotEmpty) {
+      buffer.write('\n建议：${outcome.suggestion}');
+    }
+    if (outcome.detail != null && outcome.detail!.isNotEmpty) {
+      buffer.write('\n${outcome.detail}');
+    }
+    return buffer.toString();
   }
 }

@@ -189,6 +189,22 @@ base class History extends LinkedListEntry<History> {
   }
 }
 
+class HistoryMergeResult {
+  const HistoryMergeResult({
+    this.fileFound = false,
+    this.added = 0,
+    this.updated = 0,
+    this.skipped = 0,
+  });
+
+  final bool fileFound;
+  final int added;
+  final int updated;
+  final int skipped;
+
+  int get changed => added + updated;
+}
+
 class HistoryManager {
   static HistoryManager? cache;
 
@@ -218,12 +234,14 @@ class HistoryManager {
 
   int get length => _historyCache.length;
 
-  Future<void> tryUpdateDb() async {
+  /// 合并导入的历史记录：同一 target 以时间较新的一方为准，
+  /// 已读章节取并集，并把结果统计返回给同步界面展示。
+  Future<HistoryMergeResult> tryUpdateDb() async {
     final file = File("${App.dataPath}/history_temp.db");
     if (!await file.exists()) {
       LogManager.addLog(
           LogLevel.info, "HistoryManager.tryUpdateDb", "db file not exist");
-      return;
+      return const HistoryMergeResult();
     }
     final imported = await DatabaseGateway.instance.isolateOp(file.path, (db) {
       final histories = db.select("""
@@ -238,24 +256,73 @@ class HistoryManager {
       return (histories: histories, images: images);
     });
 
-    var skips = 0;
-    for (final history in imported.histories) {
-      if (findSync(history.target) == null) {
-        await addHistory(history);
-        LogManager.addLog(
-            LogLevel.info, "HistoryManager", "merge history ${history.target}");
-      } else {
-        skips++;
+    final stats = await DatabaseGateway.instance.isolateOp(_dbPath, (db) {
+      var added = 0;
+      var updated = 0;
+      var skipped = 0;
+      for (final history in imported.histories) {
+        final rows = db.select(
+          "select * from history where target == ?;",
+          [history.target],
+        );
+        if (rows.isEmpty) {
+          db.execute("""
+            insert into history (target, title, subtitle, cover, time, type, ep, page, readEpisode, max_page)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+          """, [
+            history.target,
+            history.title,
+            history.subtitle,
+            history.cover,
+            history.time.millisecondsSinceEpoch,
+            history.type.value,
+            history.ep,
+            history.page,
+            history.readEpisode.join(','),
+            history.maxPage,
+          ]);
+          added++;
+        } else {
+          final local = History.fromRow(rows.first);
+          if (history.time.isAfter(local.time)) {
+            final mergedEpisodes = <int>{
+              ...local.readEpisode,
+              ...history.readEpisode,
+            };
+            db.execute("""
+              update history
+              set title = ?, subtitle = ?, cover = ?, time = ?, type = ?,
+                  ep = ?, page = ?, readEpisode = ?, max_page = ?
+              where target == ?;
+            """, [
+              history.title,
+              history.subtitle,
+              history.cover,
+              history.time.millisecondsSinceEpoch,
+              history.type.value,
+              history.ep,
+              history.page,
+              mergedEpisodes.join(','),
+              history.maxPage ?? local.maxPage,
+              history.target,
+            ]);
+            updated++;
+          } else {
+            skipped++;
+          }
+        }
       }
-    }
-    LogManager.addLog(LogLevel.info, "HistoryManager",
-        "merge history, skipped $skips, added ${imported.histories.length - skips}");
+      return [added, updated, skipped];
+    });
+    final added = stats[0];
+    final updated = stats[1];
+    final skipped = stats[2];
 
-    skips = 0;
+    var imageSkips = 0;
     await ImageFavoriteManager.init();
     for (final image in imported.images) {
       if (ImageFavoriteManager.exist(image.id, image.ep, image.page)) {
-        skips++;
+        imageSkips++;
       } else {
         await ImageFavoriteManager.add(image);
         LogManager.addLog(LogLevel.info, "HistoryManager",
@@ -263,8 +330,21 @@ class HistoryManager {
       }
     }
     LogManager.addLog(LogLevel.info, "HistoryManager",
-        "merge favorite images, skipped $skips, added ${imported.images.length - skips}");
+        "merge history: added $added, updated $updated, skipped $skipped; favorite images added ${imported.images.length - imageSkips}, skipped $imageSkips");
+    if (added > 0 || updated > 0) {
+      await updateCache();
+      scheduleMicrotask(() {
+        StateController.findOrNull(tag: "me_page_history")?.update();
+      });
+      unawaited(syncOhosWidgetHistory());
+    }
     await file.delete();
+    return HistoryMergeResult(
+      fileFound: true,
+      added: added,
+      updated: updated,
+      skipped: skipped,
+    );
   }
 
   Future<void> init() async {
@@ -322,8 +402,9 @@ class HistoryManager {
     unawaited(syncOhosWidgetHistory());
   }
 
-  void saveData() async {
-    Webdav.uploadData();
+  void saveData() {
+    // 延迟合并上传，避免一次阅读过程中的多次进度写入触发多次上传
+    Webdav.scheduleUpload();
   }
 
   /// add history. if exists, update time.
@@ -394,6 +475,7 @@ class HistoryManager {
         StateController.findOrNull(tag: "me_page_history")?.update();
       });
     }
+    saveData();
     await updateCache();
     _scheduleOhosWidgetHistorySync();
   }

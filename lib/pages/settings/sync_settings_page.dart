@@ -1,14 +1,21 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pica_comic/base.dart';
 import 'package:pica_comic/components/components.dart'
     show AdaptiveSwitch, showToast;
+import 'package:pica_comic/components/sync_dialogs.dart';
 import 'package:pica_comic/foundation/app.dart';
 import 'package:pica_comic/network/webdav.dart';
 import 'package:pica_comic/utils/sync_scope.dart';
+import 'package:pica_comic/utils/sync_status.dart';
 import 'package:pica_comic/utils/translations.dart';
 
-/// 数据同步设置页：WebDAV 连接 + 同步操作 + 同步范围分组开关。
+enum _SyncAction { upload, download, downloadForce }
+
+/// 数据同步设置页：WebDAV 连接 + 同步操作 + 同步状态 + 同步范围分组开关。
 class SyncSettingsPage extends StatefulWidget {
   const SyncSettingsPage({super.key});
 
@@ -23,7 +30,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
   late final TextEditingController _pathController;
 
   bool _autoSync = false;
-  bool _upload = true;
+  _SyncAction _action = _SyncAction.upload;
   bool _isTesting = false;
 
   @override
@@ -31,9 +38,11 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     super.initState();
     var configs = ["", "", "", ""];
     if (appdata.settings[45].isNotEmpty) {
-      configs = appdata.settings[45].split(';');
-      while (configs.length < 4) {
-        configs.add("");
+      final parts = appdata.settings[45].split(';');
+      for (var i = 0; i < 4; i++) {
+        if (i < parts.length) {
+          configs[i] = parts[i];
+        }
       }
     }
     _urlController = TextEditingController(text: configs[0]);
@@ -41,6 +50,14 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     _pwdController = TextEditingController(text: configs[2]);
     _pathController = TextEditingController(text: configs[3]);
     _autoSync = appdata.implicitData[15] == '1';
+    // 修复旧版本失败时写入的 ";0" 等多余分段
+    final sanitized =
+        "${configs[0]};${configs[1]};${configs[2]};${configs[3]}";
+    if (configs[0].isNotEmpty && sanitized != appdata.settings[45]) {
+      appdata.settings[45] = sanitized;
+      appdata.updateSettings(false);
+    }
+    unawaited(SyncStatus.instance.ensureLoaded());
   }
 
   @override
@@ -48,14 +65,14 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     _urlController.dispose();
     _userController.dispose();
     _pwdController.dispose();
-    _pathController.dispose();
     super.dispose();
   }
 
   void _saveConfig() {
     appdata.settings[45] =
         "${_urlController.text};${_userController.text};${_pwdController.text};${_pathController.text}";
-    appdata.updateSettings();
+    // 只保存配置，不触发上传
+    appdata.updateSettings(false);
   }
 
   void _setGroupEnabled(String id, bool enabled) {
@@ -85,7 +102,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
       appdata.settings[45] = ";;;";
       appdata.implicitData[15] = '0';
       appdata.writeImplicitData();
-      appdata.updateSettings();
+      appdata.updateSettings(false);
       if (mounted) Navigator.of(context).pop();
       return;
     }
@@ -103,18 +120,23 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
       _isTesting = true;
     });
     final configStr = "$url;$username;$pwd;$path";
-    final res = _upload
-        ? await Webdav.uploadData(configStr)
-        : await Webdav.downloadData(configStr);
-    if (!mounted) return;
-    if (!res) {
-      setState(() {
-        _isTesting = false;
-      });
-      showToast(message: "Failed to sync data");
-    } else {
-      Navigator.of(context).pop();
+    SyncOutcome outcome;
+    switch (_action) {
+      case _SyncAction.upload:
+        outcome = await Webdav.uploadData(configStr);
+        break;
+      case _SyncAction.download:
+        outcome = await Webdav.downloadData(configStr, false);
+        break;
+      case _SyncAction.downloadForce:
+        outcome = await Webdav.downloadData(configStr, true);
+        break;
     }
+    if (!mounted) return;
+    setState(() {
+      _isTesting = false;
+    });
+    await showSyncResultDialog(context, outcome);
   }
 
   Widget _sectionHeader(String title) {
@@ -188,43 +210,70 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     );
   }
 
-  Widget _operationSelector() {
+  Widget _radioOption({
+    required _SyncAction value,
+    required String label,
+  }) {
     if (App.isFluent) {
-      return Row(
-        children: [
-          Text("操作:".tl),
-          const SizedBox(width: 8),
-          fluent.RadioButton(
-            checked: _upload,
-            content: Text("上传数据".tl),
-            onChanged: (_) => setState(() => _upload = true),
-          ),
-          const SizedBox(width: 8),
-          fluent.RadioButton(
-            checked: !_upload,
-            content: Text("下载数据".tl),
-            onChanged: (_) => setState(() => _upload = false),
-          ),
-        ],
+      return fluent.RadioButton(
+        checked: _action == value,
+        content: Text(label.tl),
+        onChanged: (_) => setState(() => _action = value),
       );
     }
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text("操作:".tl),
-        const SizedBox(width: 8),
-        Radio<bool>(
-          value: true,
-          groupValue: _upload,
-          onChanged: (_) => setState(() => _upload = true),
+        Radio<_SyncAction>(
+          value: value,
+          groupValue: _action,
+          onChanged: (v) {
+            if (v != null) {
+              setState(() => _action = v);
+            }
+          },
         ),
-        Text("上传数据".tl),
-        const SizedBox(width: 8),
-        Radio<bool>(
-          value: false,
-          groupValue: _upload,
-          onChanged: (_) => setState(() => _upload = false),
+        Text(label.tl),
+      ],
+    );
+  }
+
+  Widget _operationSelector() {
+    final upload = _radioOption(
+      value: _SyncAction.upload,
+      label: "上传数据",
+    );
+    final download = _radioOption(
+      value: _SyncAction.download,
+      label: "下载数据",
+    );
+    final force = _radioOption(
+      value: _SyncAction.downloadForce,
+      label: "强制下载（忽略版本比较）",
+    );
+    if (App.isFluent) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [Text("操作:".tl), const SizedBox(width: 8), upload, const SizedBox(width: 8), download]),
+          const SizedBox(height: 4),
+          force,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text("操作:".tl),
+            const SizedBox(width: 8),
+            upload,
+            const SizedBox(width: 8),
+            download,
+          ],
         ),
-        Text("下载数据".tl),
+        force,
       ],
     );
   }
@@ -252,9 +301,105 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
     );
   }
 
+  Widget _statusSection() {
+    return ValueListenableBuilder<SyncSnapshot>(
+      valueListenable: SyncStatus.instance.notifier,
+      builder: (context, snap, _) {
+        final running = snap.running || _isTesting;
+        final outcome = snap.outcome;
+        final steps = snap.steps;
+        final colorScheme = Theme.of(context).colorScheme;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: colorScheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      snap.running
+                          ? (snap.operation == SyncOperation.upload
+                              ? '上传数据中…'.tl
+                              : '同步数据中…'.tl)
+                          : (running ? '同步中…'.tl : '上次同步结果'.tl),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (steps.isNotEmpty || outcome != null)
+                    TextButton.icon(
+                      onPressed: () {
+                        final report = outcome != null
+                            ? outcome.toReport(steps)
+                            : steps
+                                .map((s) =>
+                                    '${formatClock(s.time)} ${s.message}')
+                                .join('\n');
+                        Clipboard.setData(ClipboardData(text: report));
+                        showToast(message: '已复制'.tl);
+                      },
+                      icon: const Icon(Icons.copy, size: 16),
+                      label: Text('复制详情'.tl),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (snap.running) ...[
+                Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        steps.isNotEmpty ? steps.last.message : '正在准备…'.tl,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+                if (steps.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SyncStepList(steps: steps, maxHeight: 140),
+                ],
+              ] else if (outcome != null)
+                SyncOutcomeView(
+                  outcome: outcome,
+                  steps: steps,
+                  maxStepHeight: 140,
+                )
+              else
+                Text(
+                  '暂无可显示的同步记录，点击「继续」执行一次同步。'.tl,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildBody(BuildContext context) {
     final disabled = disabledSyncScopeIds(appdata.settings);
-    final configValid = appdata.settings[45].split(';').length == 4;
+    final configValid = appdata.settings[45].split(';').length >= 4 &&
+        appdata.settings[45].split(';')[0].trim().isNotEmpty;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -270,7 +415,7 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
         _input(
           label: "储存路径",
           controller: _pathController,
-          hint: "请确保路径存在",
+          hint: "远程目录，不存在时自动创建（留空为根目录）",
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -278,7 +423,9 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
             children: [
               const Icon(Icons.info_outline, size: 18),
               const SizedBox(width: 6),
-              Text(configValid ? "将URL留空以禁用同步".tl : "已禁用".tl),
+              Expanded(
+                child: Text(configValid ? "将URL留空以禁用同步".tl : "已禁用".tl),
+              ),
             ],
           ),
         ),
@@ -308,6 +455,9 @@ class _SyncSettingsPageState extends State<SyncSettingsPage> {
           alignment: Alignment.centerLeft,
           child: _continueButton(),
         ),
+        const Divider(),
+        _sectionHeader("同步状态"),
+        _statusSection(),
         const Divider(),
         _sectionHeader("同步范围"),
         Padding(

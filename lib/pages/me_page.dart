@@ -775,13 +775,31 @@ class MePage extends StatelessWidget {
                 IconButton(
                   icon: const Icon(Icons.cloud_upload_outlined),
                   onPressed: () async {
-                    DataSync().uploadData();
+                    await DataSync().uploadData();
+                    final outcome = DataSync().lastOutcome;
+                    if (outcome != null) {
+                      showToast(
+                        message: outcome.toastMessage,
+                        icon: Icon(outcome.success
+                            ? Icons.cloud_done_outlined
+                            : Icons.error_outline),
+                      );
+                    }
                   },
                 ),
                 IconButton(
                   icon: const Icon(Icons.cloud_download_outlined),
                   onPressed: () async {
-                    DataSync().downloadData();
+                    await DataSync().downloadData();
+                    final outcome = DataSync().lastOutcome;
+                    if (outcome != null) {
+                      showToast(
+                        message: outcome.toastMessage,
+                        icon: Icon(outcome.success
+                            ? Icons.cloud_done_outlined
+                            : Icons.error_outline),
+                      );
+                    }
                   },
                 ),
               ],

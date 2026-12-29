@@ -176,6 +176,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         Future.delayed(const Duration(milliseconds: 200), checkClipboard);
       }
 
+      if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached) {
+        // 切后台/退出前把防抖中的阅读进度上传
+        Webdav.flushScheduledUpload();
+      }
+
       if (DateTime.now().millisecondsSinceEpoch - time.millisecondsSinceEpoch >
           7200000) {
         Webdav.syncData();

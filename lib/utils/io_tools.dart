@@ -26,6 +26,7 @@ import 'package:pica_comic/network/download.dart';
 import 'package:pica_comic/network/download_model.dart';
 import 'package:pica_comic/utils/io_extensions.dart';
 import 'package:pica_comic/utils/sync_scope.dart';
+import 'package:pica_comic/utils/sync_status.dart';
 import 'package:pica_comic/utils/zip_utils.dart';
 
 import '../foundation/app.dart';
@@ -463,22 +464,30 @@ Future<String?> _exportData(String path, String appdataString,
 }
 
 Future<String> exportDataToFile(bool includeDownload, String outPath,
-    {bool applySyncScope = false}) async {
+    {bool applySyncScope = false, String? syncVersion}) async {
   var path = App.dataPath;
   try {
     Map<String, dynamic> json = appdata.toJson();
+    final needCopySettings = applySyncScope || syncVersion != null;
+    final settingsList = needCopySettings
+        ? List<String>.from(json['settings'] as List)
+        : null;
+    if (syncVersion != null && settingsList != null) {
+      while (settingsList.length <= 46) {
+        settingsList.add('0');
+      }
+      settingsList[46] = syncVersion;
+    }
     final skippedFiles = <String>[];
     final skippedDirs = <String>[];
-    if (applySyncScope) {
+    if (applySyncScope && settingsList != null) {
       final settings = appdata.settings;
       final skippedIndices = skippedSyncSettingIndices(settings);
-      final settingsList = List<String>.from(json['settings'] as List);
       for (final index in skippedIndices) {
         if (index >= 0 && index < settingsList.length) {
           settingsList[index] = syncSkipMarker;
         }
       }
-      json['settings'] = settingsList;
       final skippedKeys = skippedSyncAppdataKeys(settings);
       if (skippedKeys.contains('blockingKeywords')) {
         json['blockingKeywords'] = <String>[];
@@ -495,26 +504,28 @@ Future<String> exportDataToFile(bool includeDownload, String outPath,
       skippedFiles.addAll(skippedSyncDataFiles(settings));
       skippedDirs.addAll(skippedSyncDataDirs(settings));
     }
+    if (settingsList != null) {
+      json['settings'] = settingsList;
+    }
     var appdataString = const JsonEncoder().convert(json);
     var downloadPath = includeDownload ? DownloadManager().path : null;
-    var translationStorePath = "$path${pathSep}image_translation.db";
-    if (File(translationStorePath).existsSync()) {
-      try {
-        await DatabaseGateway.instance.isolateOp(translationStorePath, (db) {
-          db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
-        });
-      } catch (e, s) {
-        Log.warning('Export Data', 'Failed to checkpoint translations: $e\n$s');
-      }
-    }
-    var detailsCachePath = "$path${pathSep}details_cache.db";
-    if (File(detailsCachePath).existsSync()) {
-      try {
-        await DatabaseGateway.instance.isolateOp(detailsCachePath, (db) {
-          db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
-        });
-      } catch (e, s) {
-        Log.warning('Export Data', 'Failed to checkpoint details cache: $e\n$s');
+    // 打包前对所有 SQLite 数据库执行 WAL checkpoint，避免把未落盘的旧内容打进同步包
+    for (final dbName in [
+      'history.db',
+      'local_favorite.db',
+      'cookies.db',
+      'image_translation.db',
+      'details_cache.db',
+    ]) {
+      final dbPath = "$path${pathSep}$dbName";
+      if (File(dbPath).existsSync()) {
+        try {
+          await DatabaseGateway.instance.isolateOp(dbPath, (db) {
+            db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+          });
+        } catch (e, s) {
+          Log.warning('Export Data', 'Failed to checkpoint $dbName: $e\n$s');
+        }
       }
     }
     var res = await compute<List<dynamic>, String?>(
@@ -586,10 +597,47 @@ Future<bool> runExportData(bool includeDownload) async {
   return true;
 }
 
+/// 导入结果：区分成功、跳过与失败，并带上历史记录合并统计。
+class ImportResult {
+  ImportResult({
+    required this.success,
+    this.skipped = false,
+    this.message = '',
+    this.fileVersion,
+    this.historyAdded = 0,
+    this.historyUpdated = 0,
+    this.historySkipped = 0,
+  });
+
+  final bool success;
+  final bool skipped;
+  final String message;
+  final int? fileVersion;
+  final int historyAdded;
+  final int historyUpdated;
+  final int historySkipped;
+}
+
 /// import data, filePath is used for webdav
 /// [applySyncScope] 为 true 时按「数据同步」的分组开关过滤数据
 Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
-  final enableCheck = filePath != null;
+  final res = await importDataDetailed(
+    filePath: filePath,
+    applySyncScope: applySyncScope,
+    checkVersion: filePath != null,
+  );
+  return res.success;
+}
+
+/// 详细导入：返回跳过/失败原因与历史记录合并统计。
+///
+/// - [checkVersion] 为 true 时，同步包版本不高于本机则跳过，且不会写入任何数据。
+/// - 导入全程禁止触发自动上传，避免刚导入的数据被反向覆盖。
+Future<ImportResult> importDataDetailed({
+  String? filePath,
+  bool applySyncScope = false,
+  bool checkVersion = false,
+}) async {
   final scopeSkippedFiles =
       applySyncScope ? skippedSyncDataFiles(appdata.settings) : <String>{};
   final scopeSkippedDirs =
@@ -623,7 +671,7 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
             LogLevel.error, "importData", "OHOS file picker failed: $e\n$s");
       }
       if (filePath == null) {
-        return false;
+        return ImportResult(success: false, message: '未选择备份文件');
       }
     }
     if (filePath == null && App.isMobile) {
@@ -639,7 +687,7 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
     }
     if (filePath == null) {
       LogManager.addLog(LogLevel.error, "importData", "filePath is null");
-      return false;
+      return ImportResult(success: false, message: '未选择备份文件');
     }
   }
   try {
@@ -650,7 +698,8 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
         "准备导入: $filePath, 存在=$exists, 大小=${size}B");
     if (!exists || size == 0) {
       LogManager.addLog(LogLevel.error, "importData", "选中的备份文件不存在或大小为0");
-      return false;
+      return ImportResult(
+          success: false, message: '备份文件不存在或为空（$filePath）');
     }
     final raf = pickedFile.openSync();
     try {
@@ -663,20 +712,26 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
   } catch (e, s) {
     LogManager.addLog(
         LogLevel.error, "importData", "检查备份文件出错: $e\n$s\n路径: $filePath");
-    return false;
+    return ImportResult(success: false, message: '检查备份文件失败：$e');
   }
   SingleInstanceCookieJar.instance?.dispose();
   DownloadManager().dispose();
   ComicDetailsCache().close();
-  String data = '';
+  final downloadPath = DownloadManager().path ?? '';
+  final dataTempPath = '$path${pathSep}dataTemp';
+  SyncStatus.instance.beginSuppressAutoUpload();
   try {
-    data = await compute<List<String>, String>((data) async {
+    final result =
+        await compute<List<String>, Map<String, dynamic>>((data) async {
       var path = data[0];
       final skipFiles = data[5].split('\n').where((e) => e.isNotEmpty).toSet();
       final skipDirs = data[6].split('\n').where((e) => e.isNotEmpty).toSet();
       await extractZipFile(data[1], "$path/dataTemp");
       _flattenExtractedRoot("$path/dataTemp");
-      var downloadPath = Directory(data[2]);
+      final downloadPathStr = data[2];
+      final downloadPath = downloadPathStr.isEmpty
+          ? null
+          : Directory(downloadPathStr);
       List<FileSystemEntity> contents = Directory("$path/dataTemp").listSync();
       const knownDirectories = {
         "comic_source",
@@ -707,12 +762,19 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
         throw Exception("未找到appdata文件, 解压结果如下:\n$listing");
       }
       final json = appdataFile.readAsStringSync();
-      int fileVersion = int.parse(
-          ((const JsonDecoder().convert(json))["settings"] as List)
-                  .elementAtOrNull(46) ??
-              "1");
-      if (fileVersion <= int.parse(data[3]) && data[4] == "1") {
-        return json;
+      final decoded = const JsonDecoder().convert(json);
+      final rawSettings = decoded is Map ? decoded["settings"] : null;
+      final rawVersion =
+          rawSettings is List ? rawSettings.elementAtOrNull(46) : null;
+      final fileVersion = int.tryParse(rawVersion?.toString() ?? "1") ?? 1;
+      final checkEnabled = data[4] == "1";
+      final localVersion = int.tryParse(data[3]) ?? 0;
+      if (checkEnabled && fileVersion <= localVersion) {
+        return <String, dynamic>{
+          'skipped': true,
+          'json': json,
+          'fileVersion': fileVersion,
+        };
       }
       var localFavorite = File('$path/dataTemp/localFavorite');
       if (localFavorite.existsSync()) {
@@ -755,9 +817,11 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
         cookies.copySync('$path/cookies.db');
       }
       var downloadData = Directory("$path/dataTemp/download");
-      if (downloadData.existsSync()) {
-        downloadPath.deleteSync(recursive: true);
-        downloadPath.createSync();
+      if (downloadData.existsSync() && downloadPath != null) {
+        if (downloadPath.existsSync()) {
+          downloadPath.deleteSync(recursive: true);
+        }
+        downloadPath.createSync(recursive: true);
         await moveDirectory(downloadData, downloadPath);
       }
       var localAddComicMarker = File('$path/dataTemp/local_add_comic.marker');
@@ -791,16 +855,33 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
           }
         }
       }
-      return json;
+      return <String, dynamic>{
+        'skipped': false,
+        'json': json,
+        'fileVersion': fileVersion,
+      };
     }, [
       path,
       filePath,
-      DownloadManager().path!,
+      downloadPath,
       appdata.settings[46],
-      (enableCheck ? "1" : "0"),
+      checkVersion ? "1" : "0",
       scopeSkippedFiles.join('\n'),
-      scopeSkippedDirs.join('\n')
+      scopeSkippedDirs.join('\n'),
     ]);
+
+    final fileVersion = (result['fileVersion'] as num?)?.toInt();
+    if (result['skipped'] == true) {
+      final message =
+          '同步包版本 v$fileVersion 不高于本机版本 v${appdata.settings[46]}，已跳过';
+      LogManager.addLog(LogLevel.info, "Appdata", message);
+      return ImportResult(
+        success: true,
+        skipped: true,
+        message: message,
+        fileVersion: fileVersion,
+      );
+    }
     var translationStoreFile = File("$path/dataTemp/image_translation.db");
     if (await translationStoreFile.exists() &&
         !scopeSkippedFiles.contains('image_translation.db')) {
@@ -809,60 +890,68 @@ Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
       }
       await TranslationStore().mergeFrom(translationStoreFile.path);
     }
+    final data = result['json'] as String;
+    var json = const JsonDecoder().convert(data);
+    if (applySyncScope && json is Map) {
+      final settings = appdata.settings;
+      final skippedIndices = skippedSyncSettingIndices(settings);
+      final skippedKeys = skippedSyncAppdataKeys(settings);
+      final rawSettings = json['settings'];
+      if (rawSettings is List) {
+        final merged = List<String>.from(rawSettings);
+        for (var i = 0; i < merged.length; i++) {
+          if (merged[i] == syncSkipMarker || skippedIndices.contains(i)) {
+            if (i < settings.length) {
+              merged[i] = settings[i];
+            }
+          }
+        }
+        json['settings'] = merged;
+      }
+      for (final key in skippedKeys) {
+        if (key == 'blockingKeywords' || key == 'favoriteTags') {
+          json.remove(key);
+        } else {
+          json[key] = syncSkipMarker;
+        }
+      }
+    }
+    var dataReadRes = await appdata.readDataFromJson(json);
+    if (!dataReadRes) {
+      LogManager.addLog(
+          LogLevel.error, "Appdata", "appdata.readDataFromJson(json) failed");
+      return ImportResult(
+        success: false,
+        message: '写入应用数据失败（appdata.readDataFromJson 返回 false）',
+        fileVersion: fileVersion,
+      );
+    }
+    await LocalFavoritesManager().readData();
+    LocalFavoritesManager().updateUI();
+    final merge = await HistoryManager().tryUpdateDb();
+    return ImportResult(
+      success: true,
+      message: '导入完成',
+      fileVersion: fileVersion,
+      historyAdded: merge.added,
+      historyUpdated: merge.updated,
+      historySkipped: merge.skipped,
+    );
   } catch (e, s) {
     Log.error("importData", "$e\n$s");
-    return false;
+    return ImportResult(success: false, message: '导入失败：$e');
   } finally {
     await ComicSource.reload();
     SingleInstanceCookieJar.instance?.init();
     await DownloadManager().init();
-    Directory("$path/dataTemp").deleteSync(recursive: true);
-  }
-  var json = const JsonDecoder().convert(data);
-  if (applySyncScope && json is Map) {
-    final settings = appdata.settings;
-    final skippedIndices = skippedSyncSettingIndices(settings);
-    final skippedKeys = skippedSyncAppdataKeys(settings);
-    final rawSettings = json['settings'];
-    if (rawSettings is List) {
-      final merged = List<String>.from(rawSettings);
-      for (var i = 0; i < merged.length; i++) {
-        if (merged[i] == syncSkipMarker || skippedIndices.contains(i)) {
-          if (i < settings.length) {
-            merged[i] = settings[i];
-          }
-        }
+    try {
+      final dir = Directory(dataTempPath);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
       }
-      json['settings'] = merged;
-    }
-    for (final key in skippedKeys) {
-      if (key == 'blockingKeywords' || key == 'favoriteTags') {
-        json.remove(key);
-      } else {
-        json[key] = syncSkipMarker;
-      }
-    }
+    } catch (_) {}
+    SyncStatus.instance.endSuppressAutoUpload();
   }
-  int fileVersion =
-      int.parse((json["settings"] as List).elementAtOrNull(46) ?? "1");
-  int appVersion = int.parse(appdata.settings[46]);
-  if (fileVersion <= appVersion && enableCheck) {
-    LogManager.addLog(
-        LogLevel.info,
-        "Appdata",
-        "The data file version is $fileVersion, while the app data version is "
-            "$appVersion\nStop importing data");
-  }
-  var dataReadRes = await appdata.readDataFromJson(json);
-  if (!dataReadRes) {
-    LogManager.addLog(
-        LogLevel.error, "Appdata", "appdata.readDataFromJson(json) failed");
-    return false;
-  }
-  await LocalFavoritesManager().readData();
-  LocalFavoritesManager().updateUI();
-  await HistoryManager().tryUpdateDb();
-  return true;
 }
 
 void saveLog(String log) async {

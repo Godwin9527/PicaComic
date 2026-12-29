@@ -753,7 +753,7 @@ class Appdata {
         'image_translation_settings.json', translationSettings);
 
     if (syncData) {
-      Webdav.uploadData();
+      Webdav.scheduleUpload();
     }
   }
 
@@ -769,7 +769,7 @@ class Appdata {
   Future<void> writeData([bool sync = true]) async {
     await writeImplicitData();
     if (sync) {
-      Webdav.uploadData();
+      Webdav.scheduleUpload();
     }
     await updateSettings();
     if (!App.isAndroid) {
@@ -879,6 +879,7 @@ class Appdata {
       var newSettings = List<String>.from(json["settings"]);
       var downloadPath = settings[22];
       var authRequired = settings[13];
+      var webdavConfig = settings[45];
       var syncScope = settings.length > syncScopeSettingIndex
           ? settings[syncScopeSettingIndex]
           : "";
@@ -890,6 +891,8 @@ class Appdata {
       }
       settings[22] = downloadPath;
       settings[13] = authRequired;
+      // WebDAV 连接配置各设备保留本机值，避免被远端同步包覆盖
+      settings[45] = webdavConfig;
       if (settings.length > syncScopeSettingIndex) {
         settings[syncScopeSettingIndex] = syncScope;
       }

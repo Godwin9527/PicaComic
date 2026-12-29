@@ -71,7 +71,7 @@ class ImageFavoriteManager {
       """, values);
     });
     _cache.add(favorite);
-    Webdav.uploadData();
+    Webdav.scheduleUpload();
     Future.microtask(
         () => StateController.findOrNull(tag: "me_page")?.update());
   }
@@ -121,7 +121,7 @@ class ImageFavoriteManager {
         .toSet();
     _cache.removeWhere((favorite) =>
         removed.contains((favorite.id, favorite.ep, favorite.page)));
-    Webdav.uploadData();
+    Webdav.scheduleUpload();
     Future.microtask(
         () => StateController.findOrNull(tag: "me_page")?.update());
   }
