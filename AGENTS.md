@@ -60,7 +60,7 @@ flutter build apk --release
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
 - 当前版本 5.1.9+46214；`v5.1.9` 已发布（CI `52600400792` 全绿）。
 - 本地 Android：`PicaComic-Android-5.1.9/`（versionCode 46214 / versionName 5.1.9，三签 APK 齐全）。
-- 本地 Windows：最新 5.1.9 已构建到 `build/windows/x64/runner/Release`，但同步到 `PicaComic-Windows/` 时用户正在运行 `pica_comic.exe`（PID 41080）锁住 `pica_comic.exe` / `data/app.so` / `MaterialIcons-Regular.otf`，`PicaComic-Windows/` 目前仍是完整的 5.1.8。关闭应用后重跑 `python D:/A-02-APP/00-AI-APP/00-SDK/build_windows_local.py` 即可完成覆盖（或运行 `update-windows.bat` 从 Release 下载）。
+- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.9（用户关闭应用后补同步完成，64 个文件与 `build/windows/x64/runner/Release` 完全一致）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
