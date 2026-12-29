@@ -54,10 +54,13 @@ flutter build apk --release
 - `b6841ca5`：5.1.7+46212，重构 WebDAV 同步可靠性（自动建远程目录、上传成功后才写 `settings[46]`、下载版本比较方向修正、并发串行化、导入期间禁止上传、监控状态持久化）；失败直显原因/建议/技术详情+同步步骤弹窗；历史按时间合并取并集；阅读进度防抖 2 秒上传 + 切后台/退出立即上传；远端旧包保留最近 3 份；各设备保留本机 `settings[45]`；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0212_v5.1.6_同步可靠性与过程可视化改造前/`。
   - v5.1.7 的 Actions `52590387627`：windows job 成功，android job 在 `:app:checkReleaseDuplicateClasses` 的 JetifyTransform 报 `Java heap space`（`org.gradle.jvmargs=-Xmx2048M` 不足），release 未执行，无 v5.1.7 Release。
 - `72075539`：5.1.8+46213，`android/gradle.properties` 改 `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G` 修复 CI Android 构建 OOM；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0305_v5.1.7_修复CI_Android构建OOM前/`。Actions `52592654095` 四 job 全绿，Release `v5.1.8` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.8。
+- `2a2f6a5e`：5.1.9+46214，新增「显示同步过程与结果」开关（`settings[114]`，默认开，随同步包、归 APP 分组；关闭后启动自动同步静默执行，成功不提示、失败仍弹出详细错误对话框）；搜索数字 ID 新增「自动打开数字 ID」（`settings[115]`，默认关）与「数字 ID 优先源」（`settings[116]`，默认空），归「浏览」分组，数字 ID 规则优先于聚合搜索；探索设置附详细说明；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0350_v5.1.8_同步弹窗开关与数字ID搜索改造前/`。Actions `52600400792` 四 job 全绿，Release `v5.1.9` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.9。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.8+46213；Windows（已覆盖 `PicaComic-Windows/`）与 Android（`PicaComic-Android-5.1.8/`，versionCode 46213）双平台产物本地已编译；`v5.1.8` 已发布（CI `52592654095` 全绿）。
+- 当前版本 5.1.9+46214；`v5.1.9` 已发布（CI `52600400792` 全绿）。
+- 本地 Android：`PicaComic-Android-5.1.9/`（versionCode 46214 / versionName 5.1.9，三签 APK 齐全）。
+- 本地 Windows：最新 5.1.9 已构建到 `build/windows/x64/runner/Release`，但同步到 `PicaComic-Windows/` 时用户正在运行 `pica_comic.exe`（PID 41080）锁住 `pica_comic.exe` / `data/app.so` / `MaterialIcons-Regular.otf`，`PicaComic-Windows/` 目前仍是完整的 5.1.8。关闭应用后重跑 `python D:/A-02-APP/00-AI-APP/00-SDK/build_windows_local.py` 即可完成覆盖（或运行 `update-windows.bat` 从 Release 下载）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -74,7 +77,8 @@ flutter build apk --release
 - `gh` 在仓库内默认解析到 `upstream`（ccbkv）而非 `origin`：所有查询/监听/发布必须显式 `-R Godwin9527/PicaComic`。
 
 ## 待办
-- 手机端实际安装 `v5.1.8` APK（`PicaComic-Android-5.1.8/`），确认数据同步新页面、同步过程/结果弹窗、进度防抖上传与历史合并工作正常，并用应用内「检查更新」验证可升级到后续版本。
+- 手机端实际安装 `v5.1.9` APK（`PicaComic-Android-5.1.9/`），确认：数据同步页新增开关与静默模式（成功无弹窗、失败仍弹详细错误）、数字 ID 搜索自动打开与优先源、设置里详细说明；并验证可升级到后续版本。
+- Windows 应用运行时会锁住 `PicaComic-Windows/` 内 exe/dll：本地构建同步前需先关闭正在运行的 `pica_comic.exe`（本次同步曾因此 `PermissionError: [WinError 32]`，构建产物在 `build/windows/x64/runner/Release` 可直接补拷）。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
 - Windows 交付只保留一个固定目录 `PicaComic-Windows/`，**禁止再创建带版本号的 Windows 交付目录**。
@@ -112,3 +116,9 @@ flutter build apk --release
    - `lib/utils/io_tools.dart`：`exportDataToFile` 增加 `syncVersion` 与 WAL checkpoint；`importDataDetailed` + `ImportResult`，跳过版本时不复制文件；`lib/foundation/history.dart`：`tryUpdateDb()` 返回 `HistoryMergeResult`，按时间合并取并集。
    - `lib/base.dart`：`updateSettings`/`writeData` 触发 `Webdav.scheduleUpload()`；`readDataFromJson` 保留本机 `settings[45]` 与 `settings[113]`。`lib/main.dart`：`paused`/`detached` 时 `flushScheduledUpload()`。`me_page.dart`、`sync_settings_page.dart`、`data_sync.dart` 改用 `SyncOutcome` 展示。
    - 合并注意：上游若改了 `webdav.dart` 同步协议（目录布局/文件命名/版本字段），需保留本 fork 的自动建目录、失败原因归类与步骤记录；`settings[45]` 保留本机是为了避免换设备后被远端 WebDAV 配置覆盖。
+7. **同步弹窗开关与数字 ID 搜索（5.1.9 新增）**
+   - `lib/base.dart`：`settings` 新增 114（显示同步过程与结果，默认 `"1"`）、115（自动打开数字 ID，默认 `"0"`）、116（数字 ID 优先源 key，默认 `""`）；`lib/utils/sync_scope.dart`：114 归「APP」分组、115/116 归「浏览」分组，`uncoveredSyncSettingIndices` 上限改为 117。
+   - `lib/network/webdav.dart`：`Webdav.showSyncDialog`，`syncData()` 关闭时后台静默下载（成功/跳过无提示，失败 `showSyncResultDialog` 展示详细错误）。
+   - `lib/pages/settings/sync_settings_page.dart`：同步操作区新增该开关（`updateSettings()` 触发同步）。
+   - `lib/pages/pre_search_page.dart`：`matchedIdSources`/`resolveIdSourceKey`/`autoOpenNumericId`/`defaultOptionsOf`；`search()` 在 `type == null` 时优先判数字 ID（命中→自动打开 `ComicPage` 或进优先源 `SearchResultPage`，优先于聚合搜索），建议列表保留并把优先源置顶标注；`lib/pages/settings/explore_settings.dart` 新增开关、优先源下拉与详细说明；`lib/pages/settings/settings_search.dart` 补两条搜索索引。
+   - 合并注意：若上游改写 `pre_search_page.dart` 的 `search()`/`findSuggestions()` 或新增数字 ID 逻辑，保留本 fork 的规则（匹配各源 `idMatcher`、优先源仅在本轮命中源中生效、不匹配退回建议第一、建议列表不变）；新增设置索引时同步归入 `syncScopeGroups`。
