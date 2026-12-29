@@ -29,7 +29,10 @@ export GRADLE_USER_HOME="D:/A-02-APP/00-AI-APP/00-SDK/gradle-home"
 flutter build apk --release
 ```
 - 交付目录（git 忽略）：`PicaComic-Windows/`（固定单文件夹，无版本号，桌面快捷方式指向其中 `pica_comic.exe`）；`PicaComic-Android-<版本>/`（按版本分包）。
-- 数据同步：设置 → APP → 数据同步进入独立页面 `lib/pages/settings/sync_settings_page.dart`，原弹窗已移除；连接字段仍为 `settings[45]`，同步范围开关存 `settings[113]`（逗号分隔的关闭分组 id）。
+- 数据同步：设置 → APP → 数据同步进入独立页面 `lib/pages/settings/sync_settings_page.dart`，原弹窗已移除；连接字段仍为 `settings[45]`（各设备保留本机值，不被同步包覆盖），同步范围开关存 `settings[113]`（逗号分隔的关闭分组 id）。
+- 同步状态与过程可视化：`lib/utils/sync_status.dart`（`SyncStatus` 单例 / `ValueNotifier<SyncSnapshot>` 实时状态 / `SyncStep` 步骤流 / `SyncOutcome` 结果含原因·建议·详情·阶段·HTTP 状态 / `classifySyncError` 错误归类）与 `lib/components/sync_dialogs.dart`（`SyncStepList`、`SyncOutcomeView`、`showSyncProgressDialog`、`showSyncResultDialog`）；失败时弹出原因+建议+可复制的技术详情（「复制详情」= `SyncOutcome.toReport(steps)`），不再只显示 `Failed to sync data`。
+- WebDAV 同步（`lib/network/webdav.dart`）：操作串行化 `_serialize`；自动触发改为 `scheduleUpload()`（防抖 2 秒，退出阅读器/切后台 `flushScheduledUpload()` 立即上传）；`_ensureRemoteDirectory` 远端目录 404 自动 `mkdirAll`；上传成功后才写 `settings[46]`；版本号按 `max(now秒, local+1)` 单调递增；旧包保留最近 3 份（本次 + 2 份）；下载自动重试最多 3 次；导入期间 `beginSuppressAutoUpload()` 禁止上传；状态持久化 `sync_status.json`。
+- 数据导出/导入（`lib/utils/io_tools.dart`）：导出前对各 SQLite 库 `PRAGMA wal_checkpoint(TRUNCATE)`；`importDataDetailed({filePath, applySyncScope, checkVersion})` 返回 `ImportResult`（含新增/更新/未变化统计）；版本检查跳过时**不复制任何文件**；历史合并 `lib/foundation/history.dart` 的 `tryUpdateDb()` 改为按时间合并（本地无则新增、远端更新则更新，`readEpisode` 取并集，返回 `HistoryMergeResult`），不再整库跳过。
 - 发布：`gh release create v<版本> <产物>` 或触发 Actions 自动发布。
 - Windows 本地更新：`update-windows.bat`（调用 `update-windows.ps1`）从 GitHub 最新 Release 下载 `*-windows.zip`，robocopy 暂存后整目录替换 `PicaComic-Windows/`；本地编译由 `build_windows_local.py` 自动同步到该目录。
 
@@ -48,9 +51,12 @@ flutter build apk --release
 - `5dab80cb`：5.1.5+46210，Windows 交付改为固定单文件夹 `PicaComic-Windows/`，新增 `update-windows.bat/.ps1`。
 - `9b518d0b`：5.1.6+46211，数据同步弹窗改为独立页面，新增加权分组开关（浏览/漫画源/阅读/AI 翻译/图片处理/外观/本地收藏/APP/网络/主页阅读历史/账号与登录/本地漫画库），导出写入 `__PICA_SYNC_SKIP__` 占位并排除对应数据文件，导入按本机开关与占位保留本机值；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0110_v5.1.5_数据同步分组开关改造前/`；Actions `52572695272` 四 job 全绿，Release `v5.1.6` 4 资产齐全（arm64 / x86_64 / 通用 APK + Windows zip）。
 
+- `b6841ca5`：5.1.7+46212，重构 WebDAV 同步可靠性（自动建远程目录、上传成功后才写 `settings[46]`、下载版本比较方向修正、并发串行化、导入期间禁止上传、监控状态持久化）；失败直显原因/建议/技术详情+同步步骤弹窗；历史按时间合并取并集；阅读进度防抖 2 秒上传 + 切后台/退出立即上传；远端旧包保留最近 3 份；各设备保留本机 `settings[45]`；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0212_v5.1.6_同步可靠性与过程可视化改造前/`。
+
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.6+46211；Windows 与 Android 双平台产物本地已编译，`v5.1.6` 已发布（CI `52572695272` 全绿），`/releases/latest` 已指向 `v5.1.6`。
+- 当前版本 5.1.7+46212；Windows（已覆盖 `PicaComic-Windows/`）与 Android（`PicaComic-Android-5.1.7/`）双平台产物本地已编译。
+- **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
 - 任何修改必须递增版本号（补丁位），提交信息写明版本变化；同步更新 `pubspec.yaml`、`lib/foundation/def.dart`、`lib/request/config/api_endpoints.dart`。
@@ -64,7 +70,7 @@ flutter build apk --release
 - **AGP 9.3 R8 full mode 会破坏 WorkManager/Room 反射**：`android/app/build.gradle` release 必须保留 `minifyEnabled false`、`shrinkResources false`，否则启动即崩（`Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName`）。
 
 ## 待办
-- 手机端实际安装 `v5.1.6` APK，确认数据同步新页面与分组开关工作正常，并用应用内「检查更新」验证可升级到后续版本。
+- 手机端实际安装 `v5.1.7` APK（`PicaComic-Android-5.1.7/`），确认数据同步新页面、同步过程/结果弹窗、进度防抖上传与历史合并工作正常，并用应用内「检查更新」验证可升级到后续版本。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
 - Windows 交付只保留一个固定目录 `PicaComic-Windows/`，**禁止再创建带版本号的 Windows 交付目录**。
@@ -97,3 +103,8 @@ flutter build apk --release
    - `lib/network/webdav.dart`：上传/下载传 `applySyncScope: true`（手动导出/导入仍为完整备份，不过滤）。
    - `lib/pages/settings/sync_settings_page.dart`：数据同步独立页面（WebDAV 连接 + 同步操作 + 同步范围开关）；`lib/pages/settings/app_settings.dart` 的 `syncDataSettings` 改为跳转该页；`settings_page.dart` 导入该文件。
    - 合并注意：上游的 `settings[100]`（跳过同步字段）是空壳；若上游后续实现该功能或改同步文件格式，需把本 fork 的 `sync_scope.dart` 分组逻辑适配到上游新格式，并在上游新增设置索引时同步补充分组归属（可用 `uncoveredSyncSettingIndices()` 校验）。
+6. **WebDAV 同步可靠性改造（5.1.7 新增）**
+   - 新增 `lib/utils/sync_status.dart`、`lib/components/sync_dialogs.dart`；重写 `lib/network/webdav.dart`（串行队列 `_serialize`、`scheduleUpload()` 防抖 + `flushScheduledUpload()`、`_ensureRemoteDirectory` 404 自动建目录、上传成功后才写 `settings[46]`、`_pruneOldPackages` 保留最近 3 份、下载自动重试 3 次、`SyncStepException`）。
+   - `lib/utils/io_tools.dart`：`exportDataToFile` 增加 `syncVersion` 与 WAL checkpoint；`importDataDetailed` + `ImportResult`，跳过版本时不复制文件；`lib/foundation/history.dart`：`tryUpdateDb()` 返回 `HistoryMergeResult`，按时间合并取并集。
+   - `lib/base.dart`：`updateSettings`/`writeData` 触发 `Webdav.scheduleUpload()`；`readDataFromJson` 保留本机 `settings[45]` 与 `settings[113]`。`lib/main.dart`：`paused`/`detached` 时 `flushScheduledUpload()`。`me_page.dart`、`sync_settings_page.dart`、`data_sync.dart` 改用 `SyncOutcome` 展示。
+   - 合并注意：上游若改了 `webdav.dart` 同步协议（目录布局/文件命名/版本字段），需保留本 fork 的自动建目录、失败原因归类与步骤记录；`settings[45]` 保留本机是为了避免换设备后被远端 WebDAV 配置覆盖。
