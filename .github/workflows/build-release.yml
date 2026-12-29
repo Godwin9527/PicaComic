@@ -30,7 +30,30 @@ jobs:
         with:
           channel: stable
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Pre-create Windows plugin junctions
+        shell: pwsh
+        run: |
+          $deps = Get-Content .flutter-plugins-dependencies -Raw | ConvertFrom-Json
+          $links = "windows\flutter\ephemeral\.plugin_symlinks"
+          New-Item -ItemType Directory -Force -Path $links | Out-Null
+          foreach ($p in $deps.plugins.windows) {
+            $target = $p.path.TrimEnd('\','/')
+            $link = Join-Path $links $p.name
+            if (-not (Test-Path $link)) {
+              cmd /c mklink /J "$link" "$target"
+            }
+          }
+      - name: Build Windows
+        shell: pwsh
+        run: |
+          $orig = Get-Content pubspec.yaml -Raw
+          Add-Content pubspec.yaml "`n  fonts:`n    - family: font`n      fonts:`n        - asset: fonts/NotoSansSC-Regular.ttf`n"
+          try {
+            $env:CL = "/wd4819"
+            flutter build windows --release
+          } finally {
+            Set-Content pubspec.yaml -Value $orig -NoNewline
+          }
       - name: Package Windows zip
         shell: pwsh
         run: |
@@ -52,14 +75,18 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Install Android NDK 28.0.13004108
+      - name: Install Android NDK and Platform SDKs
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.0.13004108" "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;28.2.13676358" \
+            "platforms;android-28" "platforms;android-29" "platforms;android-31" \
+            "platforms;android-32" "platforms;android-33" "platforms;android-34" \
+            "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1"
       - name: Restore signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -75,6 +102,14 @@ jobs:
           storeFile=keystore.jks
           EOF
       - run: flutter pub get
+      - name: Patch pub cache plugins for AGP 9 compatibility
+        run: |
+          find "$HOME/.pub-cache" -path "*/flutter_inappwebview_android/android/build.gradle" -exec \
+            sed -i "s/proguard-android\.txt/proguard-android-optimize.txt/g" {} +
+          find "$HOME/.pub-cache" -path "*/android/build.gradle" -print0 | xargs -0 sed -i -E \
+            -e "s/compileSdkVersion ([0-9]+)/compileSdkVersion 36/g" \
+            -e "s/compileSdk = ([0-9]+)/compileSdk = 36/g" \
+            -e "s/compileSdk ([0-9]+)/compileSdk 36/g"
       - run: flutter build apk --release
       - name: Collect APKs
         run: |

@@ -46,3 +46,6 @@ app.*.map.json
 /android/app/release
 .vscode/
 .workbuddy/
+/android/build/
+/PicaComic-Windows-*/
+/PicaComic-Android-*/
