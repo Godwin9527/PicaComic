@@ -49,7 +49,7 @@ jobs:
           $orig = Get-Content pubspec.yaml -Raw
           Add-Content pubspec.yaml "`n  fonts:`n    - family: font`n      fonts:`n        - asset: fonts/NotoSansSC-Regular.ttf`n"
           try {
-            $env:CL = "/wd4819"
+            $env:CL = "/wd4819 /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
             flutter build windows --release
           } finally {
             Set-Content pubspec.yaml -Value $orig -NoNewline
