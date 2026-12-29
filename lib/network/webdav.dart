@@ -80,7 +80,10 @@ class Webdav {
           }
         }
       }
-      await client.writeFromFile(await exportDataToFile(false, "${App.cachePath}/userdata.picadata"),
+      await client.writeFromFile(
+          await exportDataToFile(
+              false, "${App.cachePath}/userdata.picadata",
+              applySyncScope: true),
           "${configs[3]}${appdata.settings[46]}.picadata");
     } catch (e, s) {
       LogManager.addLog(LogLevel.error, "Sync",
@@ -136,7 +139,7 @@ class Webdav {
 
         var cachePath = (await getApplicationCacheDirectory()).path;
         await client.read2File("${configs[3]}$fileName", "$cachePath/picadata");
-        var res = await importData("$cachePath/picadata");
+        var res = await importData("$cachePath/picadata", true);
         return res;
       } catch (e, s) {
         LogManager.addLog(LogLevel.error, "Sync",

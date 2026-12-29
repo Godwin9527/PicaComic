@@ -7,6 +7,7 @@ import 'package:pica_comic/network/jm_network/jm_network.dart';
 import 'package:pica_comic/network/download.dart';
 import 'package:pica_comic/network/webdav.dart';
 import 'package:pica_comic/utils/io_tools.dart';
+import 'package:pica_comic/utils/sync_scope.dart';
 import 'package:pica_comic/utils/notification.dart';
 import 'package:pica_comic/foundation/history.dart';
 import 'package:pica_comic/foundation/local_favorites.dart';
@@ -142,6 +143,7 @@ class Appdata {
     "0.0", //110 阅读器对比度
     "0.0", //111 阅读器色彩鲜艳度
     "0", //112 记录所有网络请求日志
+    "", //113 webdav 同步范围（逗号分隔的关闭分组 id）
   ];
 
   /// 隐式数据, 用于存储一些不需要用户设置的数据, 此数据通常为某些组件的状态, 此设置不应当被同步
@@ -877,11 +879,20 @@ class Appdata {
       var newSettings = List<String>.from(json["settings"]);
       var downloadPath = settings[22];
       var authRequired = settings[13];
+      var syncScope = settings.length > syncScopeSettingIndex
+          ? settings[syncScopeSettingIndex]
+          : "";
       for (var i = 0; i < settings.length && i < newSettings.length; i++) {
+        if (newSettings[i] == syncSkipMarker) {
+          continue;
+        }
         settings[i] = newSettings[i];
       }
       settings[22] = downloadPath;
       settings[13] = authRequired;
+      if (settings.length > syncScopeSettingIndex) {
+        settings[syncScopeSettingIndex] = syncScope;
+      }
       var newFirstUse = List<String>.from(json["firstUse"]);
       for (var i = 0; i < firstUse.length && i < newFirstUse.length; i++) {
         firstUse[i] = newFirstUse[i];

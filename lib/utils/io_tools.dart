@@ -25,6 +25,7 @@ import 'package:pica_comic/network/cookie_jar.dart';
 import 'package:pica_comic/network/download.dart';
 import 'package:pica_comic/network/download_model.dart';
 import 'package:pica_comic/utils/io_extensions.dart';
+import 'package:pica_comic/utils/sync_scope.dart';
 import 'package:pica_comic/utils/zip_utils.dart';
 
 import '../foundation/app.dart';
@@ -321,7 +322,10 @@ Future<void> checkDownloadPath() async {
 }
 
 Future<String?> _exportData(String path, String appdataString,
-    String? downloadPath, String outPath) async {
+    String? downloadPath, String outPath, List<String> skippedFiles,
+    List<String> skippedDirs) async {
+  final skipFiles = skippedFiles.toSet();
+  final skipDirs = skippedDirs.toSet();
   var encode = createPortableZipWriter(outPath);
   try {
     void addDirectoryToZip(Directory directory, String zipPath) {
@@ -335,6 +339,9 @@ Future<String?> _exportData(String path, String appdataString,
     }
 
     void addOptionalDirectoryWithMarker(String name) {
+      if (skipDirs.contains(name)) {
+        return;
+      }
       final directory = Directory("$path${pathSep}$name");
       final marker = File("$path${pathSep}$name.marker");
       if (directory.existsSync()) {
@@ -374,24 +381,39 @@ Future<String?> _exportData(String path, String appdataString,
       localAddComicUi.createSync();
       localAddComicUi.writeAsStringSync("{}");
     }
-    encode.addFile(
-        localFavorite.name, localFavorite.path.replaceAll("\\", "/"));
-    encode.addFile(history.name, history.path);
-    if (translationStore.existsSync()) {
+    if (!skipFiles.contains(localFavorite.name)) {
+      encode.addFile(
+          localFavorite.name, localFavorite.path.replaceAll("\\", "/"));
+    }
+    if (!skipFiles.contains(history.name)) {
+      encode.addFile(history.name, history.path);
+    }
+    if (translationStore.existsSync() &&
+        !skipFiles.contains(translationStore.name)) {
       encode.addFile(translationStore.name, translationStore.path);
     }
-    if (detailsCache.existsSync()) {
+    if (detailsCache.existsSync() &&
+        !skipFiles.contains(detailsCache.name)) {
       encode.addFile(detailsCache.name, detailsCache.path);
     }
-    encode.addFile(localComicFolders.name, localComicFolders.path);
-    encode.addFile(localAddComicUi.name, localAddComicUi.path);
-    encode.addFile('cookies.db', "$path/cookies.db");
-    await for (var entry in Directory("$path/comic_source").list()) {
-      if (entry is File) {
-        encode.addFile('comic_source/${entry.name}', entry.path);
+    if (!skipFiles.contains(localComicFolders.name)) {
+      encode.addFile(localComicFolders.name, localComicFolders.path);
+    }
+    if (!skipFiles.contains(localAddComicUi.name)) {
+      encode.addFile(localAddComicUi.name, localAddComicUi.path);
+    }
+    if (!skipFiles.contains('cookies.db')) {
+      encode.addFile('cookies.db', "$path/cookies.db");
+    }
+    if (!skipDirs.contains('comic_source') &&
+        Directory("$path/comic_source").existsSync()) {
+      await for (var entry in Directory("$path/comic_source").list()) {
+        if (entry is File) {
+          encode.addFile('comic_source/${entry.name}', entry.path);
+        }
       }
     }
-    if (localAddComic.existsSync()) {
+    if (!skipDirs.contains('local_add_comic') && localAddComic.existsSync()) {
       localAddComicMarker.writeAsStringSync("");
       encode.addFile(localAddComicMarker.name, localAddComicMarker.path);
       addDirectoryToZip(localAddComic, 'local_add_comic');
@@ -440,10 +462,40 @@ Future<String?> _exportData(String path, String appdataString,
   }
 }
 
-Future<String> exportDataToFile(bool includeDownload, String outPath) async {
+Future<String> exportDataToFile(bool includeDownload, String outPath,
+    {bool applySyncScope = false}) async {
   var path = App.dataPath;
   try {
-    var appdataString = const JsonEncoder().convert(appdata.toJson());
+    Map<String, dynamic> json = appdata.toJson();
+    final skippedFiles = <String>[];
+    final skippedDirs = <String>[];
+    if (applySyncScope) {
+      final settings = appdata.settings;
+      final skippedIndices = skippedSyncSettingIndices(settings);
+      final settingsList = List<String>.from(json['settings'] as List);
+      for (final index in skippedIndices) {
+        if (index >= 0 && index < settingsList.length) {
+          settingsList[index] = syncSkipMarker;
+        }
+      }
+      json['settings'] = settingsList;
+      final skippedKeys = skippedSyncAppdataKeys(settings);
+      if (skippedKeys.contains('blockingKeywords')) {
+        json['blockingKeywords'] = <String>[];
+      }
+      if (skippedKeys.contains('favoriteTags')) {
+        json['favoriteTags'] = <String>[];
+      }
+      if (skippedKeys.contains('translationSettings')) {
+        json['translationSettings'] = syncSkipMarker;
+      }
+      if (skippedKeys.contains('translationImplicitData')) {
+        json['translationImplicitData'] = syncSkipMarker;
+      }
+      skippedFiles.addAll(skippedSyncDataFiles(settings));
+      skippedDirs.addAll(skippedSyncDataDirs(settings));
+    }
+    var appdataString = const JsonEncoder().convert(json);
     var downloadPath = includeDownload ? DownloadManager().path : null;
     var translationStorePath = "$path${pathSep}image_translation.db";
     if (File(translationStorePath).existsSync()) {
@@ -465,10 +517,15 @@ Future<String> exportDataToFile(bool includeDownload, String outPath) async {
         Log.warning('Export Data', 'Failed to checkpoint details cache: $e\n$s');
       }
     }
-    var res = await compute<List<String?>, String?>(
-        (message) =>
-            _exportData(message[0]!, message[1]!, message[2], message[3]!),
-        [path, appdataString, downloadPath, outPath]);
+    var res = await compute<List<dynamic>, String?>(
+        (message) => _exportData(
+            message[0] as String,
+            message[1] as String,
+            message[2] as String?,
+            message[3] as String,
+            List<String>.from(message[4] as List),
+            List<String>.from(message[5] as List)),
+        [path, appdataString, downloadPath, outPath, skippedFiles, skippedDirs]);
 
     if (res != null) {
       throw Exception(res);
@@ -530,8 +587,13 @@ Future<bool> runExportData(bool includeDownload) async {
 }
 
 /// import data, filePath is used for webdav
-Future<bool> importData([String? filePath]) async {
+/// [applySyncScope] 为 true 时按「数据同步」的分组开关过滤数据
+Future<bool> importData([String? filePath, bool applySyncScope = false]) async {
   final enableCheck = filePath != null;
+  final scopeSkippedFiles =
+      applySyncScope ? skippedSyncDataFiles(appdata.settings) : <String>{};
+  final scopeSkippedDirs =
+      applySyncScope ? skippedSyncDataDirs(appdata.settings) : <String>{};
   var path = (await getApplicationSupportDirectory()).path;
   if (filePath == null) {
     if (PlatformUtils.isOhos) {
@@ -610,6 +672,8 @@ Future<bool> importData([String? filePath]) async {
   try {
     data = await compute<List<String>, String>((data) async {
       var path = data[0];
+      final skipFiles = data[5].split('\n').where((e) => e.isNotEmpty).toSet();
+      final skipDirs = data[6].split('\n').where((e) => e.isNotEmpty).toSet();
       await extractZipFile(data[1], "$path/dataTemp");
       _flattenExtractedRoot("$path/dataTemp");
       var downloadPath = Directory(data[2]);
@@ -652,34 +716,42 @@ Future<bool> importData([String? filePath]) async {
       }
       var localFavorite = File('$path/dataTemp/localFavorite');
       if (localFavorite.existsSync()) {
-        localFavorite.copySync('$path/localFavorite');
+        if (!skipFiles.contains('local_favorite.db')) {
+          localFavorite.copySync('$path/localFavorite');
+        }
       } else {
         var localFavorite2 = File('$path/dataTemp/local_favorite.db');
-        localFavorite2.copySync('$path/local_favorite_temp.db');
+        if (localFavorite2.existsSync() &&
+            !skipFiles.contains('local_favorite.db')) {
+          localFavorite2.copySync('$path/local_favorite_temp.db');
+        }
       }
       var history = File('$path/dataTemp/history.db');
-      if (history.existsSync()) {
+      if (history.existsSync() && !skipFiles.contains('history.db')) {
         history.copySync('$path/history_temp.db');
       }
       var detailsCache = File('$path/dataTemp/details_cache.db');
-      if (detailsCache.existsSync()) {
+      if (detailsCache.existsSync() &&
+          !skipFiles.contains('details_cache.db')) {
         detailsCache.copySync('$path/details_cache.db');
       }
       var localComicFolders = File('$path/dataTemp/local_comic_folders.json');
-      if (localComicFolders.existsSync()) {
+      if (localComicFolders.existsSync() &&
+          !skipFiles.contains('local_comic_folders.json')) {
         localComicFolders.copySync('$path/local_comic_folders.json');
       }
       var localAddComicUi = File('$path/dataTemp/local_add_comic_ui.json');
-      if (localAddComicUi.existsSync()) {
+      if (localAddComicUi.existsSync() &&
+          !skipFiles.contains('local_add_comic_ui.json')) {
         localAddComicUi.copySync('$path/local_add_comic_ui.json');
       }
       var comicSource = Directory('$path/dataTemp/comic_source');
-      if (comicSource.existsSync()) {
+      if (comicSource.existsSync() && !skipDirs.contains('comic_source')) {
         Directory("$path/comic_source").deleteSync(recursive: true);
         comicSource.renameSync('$path/comic_source');
       }
       var cookies = File('$path/dataTemp/cookies.db');
-      if (cookies.existsSync()) {
+      if (cookies.existsSync() && !skipFiles.contains('cookies.db')) {
         cookies.copySync('$path/cookies.db');
       }
       var downloadData = Directory("$path/dataTemp/download");
@@ -690,7 +762,9 @@ Future<bool> importData([String? filePath]) async {
       }
       var localAddComicMarker = File('$path/dataTemp/local_add_comic.marker');
       var localAddComicData = Directory('$path/dataTemp/local_add_comic');
-      if (localAddComicMarker.existsSync() || localAddComicData.existsSync()) {
+      if (!skipDirs.contains('local_add_comic') &&
+          (localAddComicMarker.existsSync() ||
+              localAddComicData.existsSync())) {
         var currentLocalAddComic = Directory('$path/local_add_comic');
         if (currentLocalAddComic.existsSync()) {
           currentLocalAddComic.deleteSync(recursive: true);
@@ -701,6 +775,9 @@ Future<bool> importData([String? filePath]) async {
         }
       }
       for (final directoryName in ['chapter_comments', 'comic_comments']) {
+        if (skipDirs.contains(directoryName)) {
+          continue;
+        }
         final marker = File('$path/dataTemp/$directoryName.marker');
         final backupDirectory = Directory('$path/dataTemp/$directoryName');
         if (marker.existsSync() || backupDirectory.existsSync()) {
@@ -720,10 +797,13 @@ Future<bool> importData([String? filePath]) async {
       filePath,
       DownloadManager().path!,
       appdata.settings[46],
-      (enableCheck ? "1" : "0")
+      (enableCheck ? "1" : "0"),
+      scopeSkippedFiles.join('\n'),
+      scopeSkippedDirs.join('\n')
     ]);
     var translationStoreFile = File("$path/dataTemp/image_translation.db");
-    if (await translationStoreFile.exists()) {
+    if (await translationStoreFile.exists() &&
+        !scopeSkippedFiles.contains('image_translation.db')) {
       if (!TranslationStore().isInitialized) {
         await TranslationStore().init();
       }
@@ -739,6 +819,30 @@ Future<bool> importData([String? filePath]) async {
     Directory("$path/dataTemp").deleteSync(recursive: true);
   }
   var json = const JsonDecoder().convert(data);
+  if (applySyncScope && json is Map) {
+    final settings = appdata.settings;
+    final skippedIndices = skippedSyncSettingIndices(settings);
+    final skippedKeys = skippedSyncAppdataKeys(settings);
+    final rawSettings = json['settings'];
+    if (rawSettings is List) {
+      final merged = List<String>.from(rawSettings);
+      for (var i = 0; i < merged.length; i++) {
+        if (merged[i] == syncSkipMarker || skippedIndices.contains(i)) {
+          if (i < settings.length) {
+            merged[i] = settings[i];
+          }
+        }
+      }
+      json['settings'] = merged;
+    }
+    for (final key in skippedKeys) {
+      if (key == 'blockingKeywords' || key == 'favoriteTags') {
+        json.remove(key);
+      } else {
+        json[key] = syncSkipMarker;
+      }
+    }
+  }
   int fileVersion =
       int.parse((json["settings"] as List).elementAtOrNull(46) ?? "1");
   int appVersion = int.parse(appdata.settings[46]);

@@ -29,6 +29,7 @@ export GRADLE_USER_HOME="D:/A-02-APP/00-AI-APP/00-SDK/gradle-home"
 flutter build apk --release
 ```
 - 交付目录（git 忽略）：`PicaComic-Windows/`（固定单文件夹，无版本号，桌面快捷方式指向其中 `pica_comic.exe`）；`PicaComic-Android-<版本>/`（按版本分包）。
+- 数据同步：设置 → APP → 数据同步进入独立页面 `lib/pages/settings/sync_settings_page.dart`，原弹窗已移除；连接字段仍为 `settings[45]`，同步范围开关存 `settings[113]`（逗号分隔的关闭分组 id）。
 - 发布：`gh release create v<版本> <产物>` 或触发 Actions 自动发布。
 - Windows 本地更新：`update-windows.bat`（调用 `update-windows.ps1`）从 GitHub 最新 Release 下载 `*-windows.zip`，robocopy 暂存后整目录替换 `PicaComic-Windows/`；本地编译由 `build_windows_local.py` 自动同步到该目录。
 
@@ -44,10 +45,12 @@ flutter build apk --release
 - `ecbbcea9`：修复 workflow 通用 APK 命名变量边界（`$VER_sign` → `${VER}_sign`，否则产出 `PicaComic-.apk`）。
 - Release `v5.1.5`（tag 指向 `4fba9a5e`）：Actions `52559846463` 四 job 全绿；已手动删除误命名资产 `PicaComic-.apk` 并补传 `PicaComic-5.1.5_sign.apk`，最终 4 个资产（arm64-v8a / x86_64 / 通用 APK + Windows zip）齐全；云端与本地 APK 签名一致（`4a9f3ab7…e377`）。
 - 同步前完整备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_1942_v4.9.3_同步编译前/`（含 `master-before-sync.bundle`）；本次修复前备份：`D:/A-01-save/03-AI备份/PicaComic/2026-12-29_2352_v5.1.4_修复Android启动R8崩溃前/`。
+- `5dab80cb`：5.1.5+46210，Windows 交付改为固定单文件夹 `PicaComic-Windows/`，新增 `update-windows.bat/.ps1`。
+- `5.1.6+46211`：数据同步弹窗改为独立页面，新增加权分组开关（浏览/漫画源/阅读/AI 翻译/图片处理/外观/本地收藏/APP/网络/主页阅读历史/账号与登录/本地漫画库），导出写入 `__PICA_SYNC_SKIP__` 占位并排除对应数据文件，导入按本机开关与占位保留本机值；改造前备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0110_v5.1.5_数据同步分组开关改造前/`。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.5+46210；Windows 与 Android 双平台产物已本地编译并发布到 `v5.1.5`。
+- 当前版本 5.1.6+46211；Windows 与 Android 双平台产物本地已编译，待推送并发布 `v5.1.6`。
 
 ## 约定与坑
 - 任何修改必须递增版本号（补丁位），提交信息写明版本变化；同步更新 `pubspec.yaml`、`lib/foundation/def.dart`、`lib/request/config/api_endpoints.dart`。
@@ -61,10 +64,36 @@ flutter build apk --release
 - **AGP 9.3 R8 full mode 会破坏 WorkManager/Room 反射**：`android/app/build.gradle` release 必须保留 `minifyEnabled false`、`shrinkResources false`，否则启动即崩（`Failed to create an instance of class androidx.work.impl.WorkDatabase.canonicalName`）。
 
 ## 待办
-- 手机端实际安装 `v5.1.5` APK 确认可正常进入主界面，并验证应用内更新指向本 fork Release（API 与签名已校验）。
+- 手机端实际安装 `v5.1.6` APK，确认数据同步新页面与分组开关工作正常，并用应用内「检查更新」验证可升级到后续版本。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
 - Windows 交付只保留一个固定目录 `PicaComic-Windows/`，**禁止再创建带版本号的 Windows 交付目录**。
 - 每次发新版本必须清空覆盖 `PicaComic-Windows/` 内全部文件；桌面快捷方式只建一次，指向其中 `pica_comic.exe`。
 - 覆盖前确认 `data/` 层级完整（`data/flutter_assets`、`data/app.so`、`data/icudtl.dat`）；PowerShell 5.1 的 `Copy-Item -Path "$dir\*" -Recurse` 会扁平化子目录，用 robocopy。
 - Android 安装包仍按 `PicaComic-Android-<版本>/` 分目录，不做合并。
+
+
+## 本 fork 相对上游的本地改动清单（合并上游时逐项复核）
+> 上游为 `ccbkv/PicaComic`（同步基点 `f656aa86` / 5.1.3+46208）。以下为本 fork 自有改动，合并上游新版本时必须保留或按其新实现适配，避免被覆盖或产生不一致。
+
+1. **更新源指向本 fork**
+   - `lib/network/update.dart`：`kProjectRepoUrl` / `kProjectReleasesApiUrl` 改为 `Godwin9527/PicaComic`（Codeberg 分支已去掉）。
+   - `lib/foundation/def.dart`、`lib/request/config/api_endpoints.dart`：版本常量与 `githubOwner/githubRepo`。
+   - 合并注意：若上游改了 update.dart 逻辑，保留本 fork 的仓库地址常量与新逻辑合并。
+2. **构建链修复（Android）**
+   - `android/gradle/wrapper/gradle-wrapper.properties`（Gradle 9.5.0）、`android/settings.gradle`（AGP 9.3.1 / KGP 2.4.20）、`android/gradle.properties`（`kotlin.incremental=false`、`android.r8.optimizedResourceShrinking=false`、`android.enableR8.fullMode=false`）、`android/app/build.gradle`（`ndkVersion 28.2.13676358`、`minifyEnabled false`、`shrinkResources false`）。
+   - 原因：Flutter 3.50.4 最低要求 + AGP 9.3 R8 full mode 破坏 WorkManager/Room 反射导致启动闪退。
+   - 合并注意：若上游仍用旧 Gradle 8.x，优先采用上游构建配置，但必须保持「release 不裁剪/不混淆」与可启动；CI 的 pub cache 补丁（proguard-android-optimize.txt、统一 compileSdk 36）在 `.github/workflows/build-release.yml`。
+3. **CI / Release**
+   - `.github/workflows/build-release.yml`：Windows + Android 构建并上传 Release；Windows 需 `CL=/wd4819 /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`；JDK 21；Android 产物名 `${VER}_sign.apk` / `-arm64-v8a_sign.apk` / `-x86_64_sign.apk`；Windows `PicaComic-<ver>-windows.zip`。
+   - 合并注意：上游若自带 workflow，按上游结构调整但保留本 fork 的签名 Secrets 恢复、NDK/Platform 安装与产物命名规则（应用内更新依赖 arm64 文件名）。
+4. **Windows 固定单文件夹交付**
+   - `.gitignore` 忽略 `/PicaComic-Windows/`；`update-windows.bat` / `update-windows.ps1`（下载最新 Release 的 windows.zip 覆盖固定目录）；项目外 `D:/A-02-APP/00-AI-APP/00-SDK/build_windows_local.py` 编译后自动覆盖。
+   - 合并注意：这些文件上游没有，合并时不要删除。
+5. **数据同步分组开关（5.1.6 新增）**
+   - `lib/utils/sync_scope.dart`：分组定义 `syncScopeGroups`（id/title/description/settingIndices/files/dirs/appdataKeys）、`syncSkipMarker`、`syncScopeSettingIndex=113`、各 `skippedSync*` 读取函数。
+   - `lib/base.dart`：`settings` 末尾新增 `settings[113]`（逗号分隔的关闭分组 id）；`readDataFromJson` 保留 `settings[113]`、跳过 `__PICA_SYNC_SKIP__` 占位项。
+   - `lib/utils/io_tools.dart`：`exportDataToFile(..., {applySyncScope})` 与 `importData([filePath, applySyncScope])`；导出把关闭分组的设置索引写占位、对应数据文件/目录不打包、屏蔽词与翻译配置置空/占位；导入按本机开关与占位跳过覆盖（文件不存在/被排除则保留本机文件）。
+   - `lib/network/webdav.dart`：上传/下载传 `applySyncScope: true`（手动导出/导入仍为完整备份，不过滤）。
+   - `lib/pages/settings/sync_settings_page.dart`：数据同步独立页面（WebDAV 连接 + 同步操作 + 同步范围开关）；`lib/pages/settings/app_settings.dart` 的 `syncDataSettings` 改为跳转该页；`settings_page.dart` 导入该文件。
+   - 合并注意：上游的 `settings[100]`（跳过同步字段）是空壳；若上游后续实现该功能或改同步文件格式，需把本 fork 的 `sync_scope.dart` 分组逻辑适配到上游新格式，并在上游新增设置索引时同步补充分组归属（可用 `uncoveredSyncSettingIndices()` 校验）。
