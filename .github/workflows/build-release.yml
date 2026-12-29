@@ -117,7 +117,7 @@ jobs:
           mkdir -p artifacts
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "artifacts/PicaComic-$VER-arm64-v8a_sign.apk"
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk "artifacts/PicaComic-$VER-x86_64_sign.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "artifacts/PicaComic-$VER_sign.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "artifacts/PicaComic-${VER}_sign.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android
