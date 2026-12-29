@@ -55,12 +55,13 @@ flutter build apk --release
   - v5.1.7 的 Actions `52590387627`：windows job 成功，android job 在 `:app:checkReleaseDuplicateClasses` 的 JetifyTransform 报 `Java heap space`（`org.gradle.jvmargs=-Xmx2048M` 不足），release 未执行，无 v5.1.7 Release。
 - `72075539`：5.1.8+46213，`android/gradle.properties` 改 `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G` 修复 CI Android 构建 OOM；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0305_v5.1.7_修复CI_Android构建OOM前/`。Actions `52592654095` 四 job 全绿，Release `v5.1.8` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.8。
 - `2a2f6a5e`：5.1.9+46214，新增「显示同步过程与结果」开关（`settings[114]`，默认开，随同步包、归 APP 分组；关闭后启动自动同步静默执行，成功不提示、失败仍弹出详细错误对话框）；搜索数字 ID 新增「自动打开数字 ID」（`settings[115]`，默认关）与「数字 ID 优先源」（`settings[116]`，默认空），归「浏览」分组，数字 ID 规则优先于聚合搜索；探索设置附详细说明；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0350_v5.1.8_同步弹窗开关与数字ID搜索改造前/`。Actions `52600400792` 四 job 全绿，Release `v5.1.9` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.9。
+- `2a403f3b`：5.1.10+46215，应用内检查更新抗限流：`_latestRelease()` 先走 GitHub API，失败（如未认证 403 限流/超时/不可达）自动回退请求 `github.com/.../releases/latest`（不跟随重定向，从 `Location` 解析 tag）；回退模式更新对话框改为「打开发布页面」浏览器下载；手动检查失败弹窗显示具体原因（`describeUpdateException`）并提供打开发布页按钮；更新历史页错误可读化 + 发布页入口；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0445_v5.1.9_检查更新回退网页与失败原因前/`。Actions `52610061000` 四 job 全绿，Release `v5.1.10` 4 资产齐全，`/releases/latest` = v5.1.10。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.9+46214；`v5.1.9` 已发布（CI `52600400792` 全绿）。
-- 本地 Android：`PicaComic-Android-5.1.9/`（versionCode 46214 / versionName 5.1.9，三签 APK 齐全）。
-- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.9（用户关闭应用后补同步完成，64 个文件与 `build/windows/x64/runner/Release` 完全一致）。
+- 当前版本 5.1.10+46215；`v5.1.10` 已发布（CI `52610061000` 全绿）。
+- 本地 Android：`PicaComic-Android-5.1.10/`（versionCode 46215 / versionName 5.1.10，三签 APK 齐全）。
+- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.10。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -77,7 +78,7 @@ flutter build apk --release
 - `gh` 在仓库内默认解析到 `upstream`（ccbkv）而非 `origin`：所有查询/监听/发布必须显式 `-R Godwin9527/PicaComic`。
 
 ## 待办
-- 手机端实际安装 `v5.1.9` APK（`PicaComic-Android-5.1.9/`），确认：数据同步页新增开关与静默模式（成功无弹窗、失败仍弹详细错误）、数字 ID 搜索自动打开与优先源、设置里详细说明；并验证可升级到后续版本。
+- 手机端实际安装 `v5.1.10` APK（`PicaComic-Android-5.1.10/`），验证应用内「检查更新」：API 限流时自动回退并提示新版本、打开发布页下载；失败时弹窗显示具体原因；设置 → 历史版本页可正常加载或给出原因。
 - Windows 应用运行时会锁住 `PicaComic-Windows/` 内 exe/dll：本地构建同步前需先关闭正在运行的 `pica_comic.exe`（本次同步曾因此 `PermissionError: [WinError 32]`，构建产物在 `build/windows/x64/runner/Release` 可直接补拷）。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
@@ -122,3 +123,8 @@ flutter build apk --release
    - `lib/pages/settings/sync_settings_page.dart`：同步操作区新增该开关（`updateSettings()` 触发同步）。
    - `lib/pages/pre_search_page.dart`：`matchedIdSources`/`resolveIdSourceKey`/`autoOpenNumericId`/`defaultOptionsOf`；`search()` 在 `type == null` 时优先判数字 ID（命中→自动打开 `ComicPage` 或进优先源 `SearchResultPage`，优先于聚合搜索），建议列表保留并把优先源置顶标注；`lib/pages/settings/explore_settings.dart` 新增开关、优先源下拉与详细说明；`lib/pages/settings/settings_search.dart` 补两条搜索索引。
    - 合并注意：若上游改写 `pre_search_page.dart` 的 `search()`/`findSuggestions()` 或新增数字 ID 逻辑，保留本 fork 的规则（匹配各源 `idMatcher`、优先源仅在本轮命中源中生效、不匹配退回建议第一、建议列表不变）；新增设置索引时同步归入 `syncScopeGroups`。
+8. **检查更新回退发布页（5.1.10 新增）**
+   - `lib/pages/settings/app_updater.dart`：`_latestRelease()` API 失败后回退 `_fetchLatestReleaseFromReleasePage()`（`followRedirects:false` 读 `Location` 的 `/tag/<tag>`，不耗 API 配额）；`UpdateFetchException`/`describeUpdateException()` 归类 403 限流、404、超时、连接失败等；回退模式 `_showReleasePageFallbackDialog` 只能打开浏览器下载；手动检查失败弹 AlertDialog 显示具体原因 + 打开发布页。
+   - `lib/pages/settings/app_updater_history.dart`：请求改走 `DioFactory.downloadDio` 并抛 `UpdateFetchException`，错误页显示具体原因 + 「前往 GitHub 发布页查看」按钮。
+   - `lib/network/update.dart`：新增 `kProjectReleasesPageUrl`。
+   - 合并注意：上游若重构更新器/更新协议，保留 API 失败回退发布页 302 解析与失败原因直显（`api.github.com` 未认证 60 次/小时/IP，共享出口必限流）。
