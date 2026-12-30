@@ -43,6 +43,38 @@ class JmComicPage extends BaseComicPage<JmComicInfo> {
   String? get likeCount => data!.likes.toString().replaceLast("000", "K");
 
   @override
+  bool get oneClickSupportsLike => true;
+
+  @override
+  Future<Res<bool>> oneClickLike() async {
+    if (data!.liked) return const Res(true);
+    await jmNetwork.likeComic(data!.id);
+    data!.liked = true;
+    return const Res(true);
+  }
+
+  @override
+  bool get oneClickSupportsPlatformFavorite => true;
+
+  @override
+  Future<bool> oneClickIsPlatformFavorited() async => data!.favorite;
+
+  @override
+  Future<Res<bool>> oneClickAddPlatformFavorite() async {
+    if (!jm.isLogin) {
+      return const Res.error("未登录禁漫天堂账号，无法加入平台收藏");
+    }
+    if (data!.favorite) return const Res(true);
+    // folder '0' 表示不移动到指定收藏夹，直接加入默认收藏夹
+    final res = await jmNetwork.favorite(id, '0');
+    if (res.success) {
+      data!.favorite = true;
+      return const Res(true);
+    }
+    return Res.error(res.errorMessage ?? "禁漫天堂平台收藏失败");
+  }
+
+  @override
   void openFavoritePanel() {
     favoriteComic(FavoriteComicWidget(
       havePlatformFavorite: jm.isLogin,

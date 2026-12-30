@@ -507,6 +507,7 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   _SettingsSearchEntry("添加新收藏到", 2),
   _SettingsSearchEntry("阅读后移动收藏", 2),
   _SettingsSearchEntry("快速收藏", 2),
+  _SettingsSearchEntry("一键收藏默认收藏夹", 2, keywords: ["one click", "一键收藏"]),
   _SettingsSearchEntry("删除所有无效的本地收藏", 2),
   _SettingsSearchEntry("点击收藏", 2),
   _SettingsSearchEntry(

@@ -23,6 +23,26 @@ class HtComicPage extends BaseComicPage<HtComicInfo> {
   final String? comicCover;
 
   @override
+  bool get oneClickSupportsPlatformFavorite => true;
+
+  @override
+  Future<Res<bool>> oneClickAddPlatformFavorite() async {
+    if (!htManga.isLogin) {
+      return const Res.error("未登录绅士漫画账号，无法加入平台收藏");
+    }
+    final folders = await HtmangaNetwork().getFolders();
+    if (folders.error || folders.data.isEmpty) {
+      return Res.error(folders.errorMessage ?? "无法获取绅士漫画收藏夹列表");
+    }
+    final folderId = pickDefaultPlatformFolder(folders.data);
+    final res = await HtmangaNetwork().addFavorite(id, folderId);
+    if (res.success) {
+      return const Res(true);
+    }
+    return Res.error(res.errorMessage ?? "绅士漫画平台收藏失败");
+  }
+
+  @override
   void openFavoritePanel() {
     favoriteComic(FavoriteComicWidget(
       havePlatformFavorite: htManga.isLogin,

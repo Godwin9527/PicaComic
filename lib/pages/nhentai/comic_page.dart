@@ -48,6 +48,26 @@ class NhentaiComicPage extends BaseComicPage<NhentaiComic> {
       };
 
   @override
+  bool get oneClickSupportsPlatformFavorite => true;
+
+  @override
+  Future<bool> oneClickIsPlatformFavorited() async => data!.favorite;
+
+  @override
+  Future<Res<bool>> oneClickAddPlatformFavorite() async {
+    if (!NhentaiNetwork().logged) {
+      return const Res.error("未登录 nhentai 账号，无法加入平台收藏");
+    }
+    if (data!.favorite) return const Res(true);
+    final res = await NhentaiNetwork().favoriteComic(id, data!.token);
+    if (res.success) {
+      data!.favorite = true;
+      return const Res(true);
+    }
+    return Res.error(res.errorMessage ?? "nhentai 平台收藏失败");
+  }
+
+  @override
   void openFavoritePanel() {
     favoriteComic(FavoriteComicWidget(
       havePlatformFavorite: NhentaiNetwork().logged,

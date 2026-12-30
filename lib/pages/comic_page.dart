@@ -744,6 +744,82 @@ class _ComicPageImpl extends BaseComicPage<ComicInfoData> {
   String? get likeCount => data?.likesCount?.toString();
 
   @override
+  bool get oneClickSupportsLike => comicSource?.likeComicFunc != null;
+
+  @override
+  Future<Res<bool>> oneClickLike() async {
+    final func = comicSource?.likeComicFunc;
+    if (func == null) return const Res.error("当前漫画源不支持点赞");
+    if (data?.isLiked == true) return const Res(true);
+    final res = await func(id, true);
+    if (res.error) {
+      return Res.error(res.errorMessage ?? "点赞失败");
+    }
+    if (data != null) {
+      data!.isLiked = true;
+      if (data!.likesCount != null) {
+        data!.likesCount = data!.likesCount! + 1;
+      }
+      update();
+    }
+    return const Res(true);
+  }
+
+  @override
+  bool get oneClickSupportsPlatformFavorite {
+    final fav = comicSource?.favoriteData;
+    return fav != null && fav.addOrDelFavorite != null;
+  }
+
+  @override
+  Future<bool> oneClickIsPlatformFavorited() async {
+    final src = comicSource;
+    final fav = src?.favoriteData;
+    if (src == null || fav == null) return false;
+    if (!src.isLogin) return false;
+    if (fav.multiFolder) {
+      try {
+        final res = await fav.loadFolders?.call(id);
+        if (res != null && res.success) {
+          final favorited = res.subData;
+          if (favorited is List && favorited.isNotEmpty) return true;
+        }
+      } catch (_) {}
+      return _logic.favoriteOnPlatform ?? false;
+    }
+    return (data?.isFavorite ?? false) || (_logic.favoriteOnPlatform ?? false);
+  }
+
+  @override
+  Future<Res<bool>> oneClickAddPlatformFavorite() async {
+    final src = comicSource;
+    final fav = src?.favoriteData;
+    if (src == null || fav == null || fav.addOrDelFavorite == null) {
+      return const Res.error("当前漫画源不支持平台收藏");
+    }
+    if (!src.isLogin) {
+      return Res.error("未登录${src.name}账号，无法加入平台收藏");
+    }
+    var folderId = '0';
+    if (fav.multiFolder) {
+      final res = await fav.loadFolders?.call(id);
+      if (res == null || res.error || res.data.isEmpty) {
+        return Res.error(res?.errorMessage ?? "无法获取平台收藏夹列表");
+      }
+      final favorited = res.subData;
+      if (favorited is List && favorited.isNotEmpty) {
+        return const Res(true);
+      }
+      folderId = pickDefaultPlatformFolder(res.data);
+    }
+    final result = await fav.addOrDelFavorite!(id, folderId, true);
+    if (result.success) {
+      return const Res(true);
+    }
+    return Res.error(result.errorMessage ?? "平台收藏失败");
+  }
+
+  @override
   String get downloadedId => downloadManager.generateId(comicSource!.key, id);
 }
 
@@ -1166,6 +1242,7 @@ class ComicPageLogic<T extends Object> extends StateController {
   int selectedGroupIndex = 0;
   int colorIndex = 0;
   bool? favoriteOnPlatform;
+  bool oneClickFavoriteRunning = false;
 
   void get(Future<Res<T>> Function() loadData,
       Future<bool> Function(T) loadFavorite, String Function() getId) async {
@@ -1254,6 +1331,147 @@ abstract class BaseComicPage<T extends Object> extends StatelessWidget {
   bool get isLiked => false;
 
   String? get likeCount => null;
+
+  // ===== 一键收藏（点赞 + 平台收藏 + 本地收藏；单向补充，不做取消/移动）=====
+
+  /// 当前源是否支持点赞
+  bool get oneClickSupportsLike => onLike != null;
+
+  /// 执行点赞（只在未点赞时调用，不得取消点赞）
+  Future<Res<bool>> oneClickLike() async =>
+      const Res.error("当前漫画源不支持点赞");
+
+  /// 当前源是否具备平台收藏能力（未登录由收藏实现返回具体原因）
+  bool get oneClickSupportsPlatformFavorite => false;
+
+  /// 当前漫画是否已在平台收藏夹中
+  Future<bool> oneClickIsPlatformFavorited() async => false;
+
+  /// 将漫画加入平台默认收藏夹（只在未收藏时调用，不得取消或移动已有收藏）
+  Future<Res<bool>> oneClickAddPlatformFavorite() async =>
+      const Res.error("当前漫画源不支持平台收藏");
+
+  /// 一键收藏：依次补充点赞、平台默认收藏夹、本地默认收藏夹。
+  /// 已完成的项跳过；全部已完成时不发请求、不提示；有失败项时弹结果明细。
+  Future<void> oneClickFavorite() async {
+    if (_logic.oneClickFavoriteRunning) {
+      return;
+    }
+    _logic.oneClickFavoriteRunning = true;
+    update();
+
+    final items = <OneClickFavoriteItem>[];
+    var platformFavorited = false;
+    var localFavorited = false;
+
+    try {
+      // 1. 点赞
+      if (!oneClickSupportsLike) {
+        items.add(const OneClickFavoriteItem(
+            "点赞", OneClickFavoriteState.skipped, "当前漫画源不支持点赞"));
+      } else if (isLiked) {
+        items.add(const OneClickFavoriteItem(
+            "点赞", OneClickFavoriteState.already, "已点赞"));
+      } else {
+        try {
+          final res = await oneClickLike();
+          if (res.success) {
+            items.add(const OneClickFavoriteItem(
+                "点赞", OneClickFavoriteState.done, "已点赞"));
+          } else {
+            items.add(OneClickFavoriteItem("点赞",
+                OneClickFavoriteState.failed, res.errorMessage ?? "未知错误"));
+          }
+        } catch (e, s) {
+          LogManager.addLog(
+              LogLevel.error, "OneClickFavorite", "点赞失败: $e\n$s");
+          items.add(OneClickFavoriteItem(
+              "点赞", OneClickFavoriteState.failed, e.toString()));
+        }
+      }
+
+      // 2. 平台收藏
+      if (!oneClickSupportsPlatformFavorite) {
+        items.add(const OneClickFavoriteItem("平台收藏",
+            OneClickFavoriteState.skipped, "当前漫画源不支持平台收藏"));
+      } else {
+        try {
+          if (await oneClickIsPlatformFavorited()) {
+            platformFavorited = true;
+            _logic.favoriteOnPlatform = true;
+            items.add(const OneClickFavoriteItem("平台收藏",
+                OneClickFavoriteState.already, "已在平台收藏夹中"));
+          } else {
+            final res = await oneClickAddPlatformFavorite();
+            if (res.success) {
+              platformFavorited = true;
+              _logic.favoriteOnPlatform = true;
+              items.add(const OneClickFavoriteItem("平台收藏",
+                  OneClickFavoriteState.done, "已加入平台默认收藏夹"));
+            } else {
+              items.add(OneClickFavoriteItem(
+                  "平台收藏",
+                  OneClickFavoriteState.failed,
+                  res.errorMessage ?? "未知错误"));
+            }
+          }
+        } catch (e, s) {
+          LogManager.addLog(
+              LogLevel.error, "OneClickFavorite", "平台收藏失败: $e\n$s");
+          items.add(OneClickFavoriteItem(
+              "平台收藏", OneClickFavoriteState.failed, e.toString()));
+        }
+      }
+
+      // 3. 本地收藏
+      try {
+        final manager = LocalFavoritesManager();
+        final item = toLocalFavoriteItem();
+        final folder = resolveOneClickLocalFolder(manager);
+        final folders = await manager.findWithModel(item);
+        if (folders.contains(folder)) {
+          localFavorited = true;
+          items.add(OneClickFavoriteItem(
+              "本地收藏", OneClickFavoriteState.already, "已在本地「$folder」"));
+        } else {
+          manager.addComic(folder, item);
+          localFavorited = true;
+          items.add(OneClickFavoriteItem(
+              "本地收藏", OneClickFavoriteState.done, "已收藏到本地「$folder」"));
+        }
+      } catch (e, s) {
+        LogManager.addLog(
+            LogLevel.error, "OneClickFavorite", "本地收藏失败: $e\n$s");
+        items.add(OneClickFavoriteItem(
+            "本地收藏", OneClickFavoriteState.failed, e.toString()));
+      }
+
+      if (platformFavorited || localFavorited) {
+        favorite = true;
+      }
+    } finally {
+      _logic.oneClickFavoriteRunning = false;
+      update();
+    }
+
+    final failed = items
+        .where((e) => e.state == OneClickFavoriteState.failed)
+        .toList();
+    if (failed.isNotEmpty) {
+      final ctx = App.globalContext;
+      if (ctx != null) {
+        await showOneClickFavoriteResultDialog(ctx, items);
+      }
+      return;
+    }
+    final done = items
+        .where((e) => e.state == OneClickFavoriteState.done)
+        .map((e) => e.message)
+        .toList();
+    if (done.isNotEmpty) {
+      showToast(message: "一键收藏完成：${done.join("、")}");
+    }
+  }
 
   /// display uploader info
   Card? get uploaderInfo;
@@ -2192,6 +2410,15 @@ abstract class BaseComicPage<T extends Object> extends StatelessWidget {
                     onPressed: preTranslate,
                   );
                 },
+              ),
+              _ActionButton(
+                icon: const Icon(Icons.bookmark_add_outlined),
+                text: '一键收藏'.tl,
+                isLoading: _logic.oneClickFavoriteRunning,
+                onPressed: () {
+                  oneClickFavorite();
+                },
+                iconColor: _useTextColor(context, Colors.deepOrange),
               ),
               if (onLike != null)
                 _ActionButton(
@@ -3449,4 +3676,106 @@ class _GroupedChapterTabsState extends State<_GroupedChapterTabs>
       ],
     );
   }
+}
+
+/// 一键收藏单项状态。
+enum OneClickFavoriteState { done, already, skipped, failed }
+
+class OneClickFavoriteItem {
+  const OneClickFavoriteItem(this.label, this.state, this.message);
+
+  final String label;
+  final OneClickFavoriteState state;
+  final String message;
+}
+
+/// 解析一键收藏使用的本地收藏夹：
+/// 优先使用设置项 settings[117]；配置为空或文件夹已不存在时回退到「默认收藏夹」，
+/// 该文件夹不存在时自动创建。
+String resolveOneClickLocalFolder(LocalFavoritesManager manager) {
+  final configured =
+      appdata.settings.length > 117 ? appdata.settings[117].trim() : "";
+  if (configured.isNotEmpty && manager.folderNames.contains(configured)) {
+    return configured;
+  }
+  const fallback = "默认收藏夹";
+  if (!manager.folderNames.contains(fallback)) {
+    manager.createFolder(fallback);
+  }
+  return fallback;
+}
+
+/// 从平台收藏夹列表中选择默认收藏夹：优先名称含「默认/默認/Default」的夹，否则取第一个。
+String pickDefaultPlatformFolder(Map<String, String> folders) {
+  for (final entry in folders.entries) {
+    final name = entry.value.toLowerCase();
+    if (name.contains("默认") ||
+        name.contains("默認") ||
+        name.contains("default")) {
+      return entry.key;
+    }
+  }
+  return folders.keys.first;
+}
+
+/// 一键收藏存在失败项时展示逐项结果与具体原因。
+Future<void> showOneClickFavoriteResultDialog(
+    BuildContext context, List<OneClickFavoriteItem> items) async {
+  final colorScheme = Theme.of(context).colorScheme;
+  await showDialog(
+    context: context,
+    builder: (ctx) => ContentDialog(
+      title: '一键收藏结果'.tl,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      switch (item.state) {
+                        OneClickFavoriteState.done =>
+                          Icons.check_circle_outline,
+                        OneClickFavoriteState.already => Icons.info_outline,
+                        OneClickFavoriteState.skipped => Icons.remove_circle_outline,
+                        OneClickFavoriteState.failed => Icons.error_outline,
+                      },
+                      size: 18,
+                      color: switch (item.state) {
+                        OneClickFavoriteState.done => Colors.green.shade600,
+                        OneClickFavoriteState.failed => colorScheme.error,
+                        _ => colorScheme.onSurfaceVariant,
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${item.label}：${item.message}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: item.state == OneClickFavoriteState.failed
+                              ? colorScheme.error
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text('确定'.tl),
+        ),
+      ],
+    ),
+  );
 }

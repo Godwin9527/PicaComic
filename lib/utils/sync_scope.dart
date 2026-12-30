@@ -98,7 +98,7 @@ const List<SyncScopeGroup> syncScopeGroups = [
     id: 'local_favorites',
     title: '本地收藏',
     description: '本地收藏数据库、收藏文件夹与本地收藏相关设置',
-    settingIndices: [51, 52, 53, 54, 60, 65, 71, 101],
+    settingIndices: [51, 52, 53, 54, 60, 65, 71, 101, 117],
     files: ['local_favorite.db', 'local_comic_folders.json'],
   ),
   SyncScopeGroup(
@@ -215,7 +215,7 @@ List<int> uncoveredSyncSettingIndices() {
     covered.addAll(group.settingIndices);
   }
   return [
-    for (var i = 0; i < 117; i++)
+    for (var i = 0; i < 118; i++)
       if (!covered.contains(i) && !alwaysSyncSettingIndices.contains(i)) i
   ];
 }

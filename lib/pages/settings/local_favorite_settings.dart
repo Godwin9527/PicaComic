@@ -28,6 +28,36 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
             values: LocalFavoritesManager().folderNames,
           ),
         ),
+        ListTile(
+          leading: const Icon(Icons.bookmark_add),
+          title: Text("一键收藏默认收藏夹".tl),
+          subtitle: Text(
+              "漫画页「一键收藏」按钮使用的本地收藏夹；选「默认收藏夹」时，该文件夹不存在会自动创建".tl),
+          trailing: components.Select(
+            initialValue: (() {
+              final folders = LocalFavoritesManager().folderNames;
+              final configured = appdata.settings.length > 117
+                  ? appdata.settings[117].trim()
+                  : '';
+              final index = folders.indexOf(configured);
+              return index >= 0 ? index + 1 : 0;
+            })(),
+            values: [
+              "默认收藏夹（不存在时自动创建）".tl,
+              ...LocalFavoritesManager().folderNames,
+            ],
+            onChange: (i) {
+              final folders = LocalFavoritesManager().folderNames;
+              while (appdata.settings.length <= 117) {
+                appdata.settings.add("");
+              }
+              appdata.settings[117] = i == 0 ? "" : folders[i - 1];
+              appdata.updateSettings();
+              setState(() {});
+            },
+            width: 180,
+          ),
+        ),
         SelectSettingWithAppdata(
           icon: const Icon(Icons.bookmark_add),
           title: "新收藏添加至".tl,

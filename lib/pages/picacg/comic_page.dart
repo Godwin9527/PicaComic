@@ -44,6 +44,38 @@ class PicacgComicPage extends BaseComicPage<ComicItem> {
   bool get isLiked => data!.isLiked;
 
   @override
+  bool get oneClickSupportsLike => true;
+
+  @override
+  Future<Res<bool>> oneClickLike() async {
+    if (data!.isLiked) return const Res(true);
+    final ok = await network.likeOrUnlikeComic(id);
+    if (!ok) return const Res.error("PicACG 点赞失败（网络错误）");
+    data!.isLiked = true;
+    return const Res(true);
+  }
+
+  @override
+  bool get oneClickSupportsPlatformFavorite => true;
+
+  @override
+  Future<bool> oneClickIsPlatformFavorited() async => data!.isFavourite;
+
+  @override
+  Future<Res<bool>> oneClickAddPlatformFavorite() async {
+    if (!picacg.isLogin) {
+      return const Res.error("未登录 PicACG 账号，无法加入平台收藏");
+    }
+    if (data!.isFavourite) return const Res(true);
+    final ok = await network.favouriteOrUnfavouriteComic(id);
+    if (ok) {
+      data!.isFavourite = true;
+      return const Res(true);
+    }
+    return const Res.error("PicACG 平台收藏失败（网络错误）");
+  }
+
+  @override
   void openFavoritePanel() {
     favoriteComic(FavoriteComicWidget(
       havePlatformFavorite: picacg.isLogin,

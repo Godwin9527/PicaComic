@@ -445,6 +445,31 @@ class EhGalleryPage extends BaseComicPage<Gallery> {
   }
 
   @override
+  bool get oneClickSupportsPlatformFavorite => true;
+
+  @override
+  Future<bool> oneClickIsPlatformFavorited() async => data!.favorite;
+
+  @override
+  Future<Res<bool>> oneClickAddPlatformFavorite() async {
+    if (!ehentai.isLogin) {
+      return const Res.error("未登录 E-Hentai 账号，无法加入平台收藏");
+    }
+    if (data!.favorite) return const Res(true);
+    final auth = data!.auth;
+    if (auth == null) {
+      return const Res.error("E-Hentai 登录信息缺失，请重新登录");
+    }
+    // 分类 0 为默认收藏分类（Favorite 0）
+    final ok = await EhNetwork().favorite(auth["gid"]!, auth["token"]!, id: "0");
+    if (ok) {
+      data!.favorite = true;
+      return const Res(true);
+    }
+    return const Res.error("E-Hentai 平台收藏失败（网络错误）");
+  }
+
+  @override
   void openFavoritePanel() {
     favoriteComic(FavoriteComicWidget(
       havePlatformFavorite: ehentai.isLogin,
