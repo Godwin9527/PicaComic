@@ -12,6 +12,7 @@ import 'package:pica_comic/pages/comic_page.dart';
 import 'package:pica_comic/pages/picacg/collections_page.dart';
 import 'package:pica_comic/base.dart';
 import 'package:pica_comic/utils/translations.dart';
+import 'package:pica_comic/utils/nhentai_filter_presets.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:pica_comic/pages/settings/settings_page.dart';
 
@@ -265,6 +266,9 @@ class CategoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var children = <Widget>[];
+    if (findComicSourceKey() == "nhentai") {
+      children.add(const _NhPresetSection());
+    }
     if (data.enableRankingPage || data.buttons.isNotEmpty) {
       children.add(buildTitle(data.title));
       children.add(Padding(
@@ -539,4 +543,184 @@ class CategoryPage extends StatelessWidget {
   }
 
   bool get enableTranslation => App.locale.languageCode == 'zh';
+}
+
+
+/// NH 分类总览页顶端的「我的组合」：点击直接进入对应筛选结果页。
+class _NhPresetSection extends StatefulWidget {
+  const _NhPresetSection();
+
+  @override
+  State<_NhPresetSection> createState() => _NhPresetSectionState();
+}
+
+class _NhPresetSectionState extends State<_NhPresetSection> {
+  void _openPreset(NhentaiFilterPreset preset) {
+    App.mainNavigatorKey?.currentContext?.to(
+      () => CategoryComicsPage(
+        category: "nhentai",
+        categoryKey: "nhentai",
+        param: preset.param.isEmpty ? null : preset.param,
+        displayTitle: preset.name,
+        initialSort: preset.sort,
+      ),
+    );
+  }
+
+  Future<void> _renamePreset(NhentaiFilterPreset preset) async {
+    final controller = TextEditingController(text: preset.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("重命名组合"),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: "组合名称"),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text("取消".tl),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: Text("保存".tl),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.isEmpty || name == preset.name) return;
+    if (!mounted) return;
+    final next = loadNhentaiFilterPresets()
+        .map((p) => p.id == preset.id ? p.copyWith(name: name) : p)
+        .toList();
+    await saveNhentaiFilterPresets(next);
+  }
+
+  Future<void> _deletePreset(NhentaiFilterPreset preset) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("删除组合"),
+        content: Text("确定删除组合「${preset.name}」？".tl),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text("取消".tl),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text("删除".tl),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final next = loadNhentaiFilterPresets()
+        .where((p) => p.id != preset.id)
+        .toList();
+    await saveNhentaiFilterPresets(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: nhentaiFilterPresetsRevision,
+      builder: (context, _, __) {
+        final presets = loadNhentaiFilterPresets();
+        if (presets.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final colorScheme = Theme.of(context).colorScheme;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 5, 10),
+              child: Text(
+                "我的组合".tl,
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w500),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final preset in presets) _buildChip(preset, colorScheme),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildChip(NhentaiFilterPreset preset, ColorScheme colorScheme) {
+    if (App.isFluent) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          fluent.Button(
+            onPressed: () => _openPreset(preset),
+            child: Text(preset.name),
+          ),
+          fluent.IconButton(
+            icon: const Icon(fluent.FluentIcons.edit, size: 14),
+            onPressed: () => _renamePreset(preset),
+          ),
+          fluent.IconButton(
+            icon: const Icon(fluent.FluentIcons.delete, size: 14),
+            onPressed: () => _deletePreset(preset),
+          ),
+        ],
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.outlineVariant),
+        color: colorScheme.surfaceContainerLow,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            borderRadius:
+                const BorderRadius.horizontal(left: Radius.circular(12)),
+            onTap: () => _openPreset(preset),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(preset.name),
+            ),
+          ),
+          InkWell(
+            onTap: () => _renamePreset(preset),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              child: Icon(Icons.edit_outlined,
+                  size: 15, color: colorScheme.onSurfaceVariant),
+            ),
+          ),
+          InkWell(
+            onTap: () => _deletePreset(preset),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 10, 8),
+              child: Icon(Icons.close,
+                  size: 15, color: colorScheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

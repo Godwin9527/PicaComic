@@ -387,8 +387,26 @@ class ComicReadingPageLogic extends StateController {
   /// 是否处于自动翻页状态
   bool runningAutoPageTurning = false;
 
+  /// 连续模式自动翻页的滚动速度（像素/秒，10-400，默认 60）
+  double get autoScrollSpeed {
+    final raw = appdata.getReaderSetting(data.id, data.sourceKey, 123);
+    final v = double.tryParse(raw.trim());
+    if (v == null || v <= 0) return 60;
+    return v.clamp(10.0, 400.0).toDouble();
+  }
+
+  bool _autoScrollLoopRunning = false;
+
   /// 自动翻页
+  ///
+  /// 非连续模式：按「自动翻页时间间隔」定时翻一页；
+  /// 连续模式：按「自动翻页滚动速度」持续平滑向下滚动，章末自动进入下一章。
   void autoPageTurning() async {
+    if (!runningAutoPageTurning) return;
+    if (isContinuousMode) {
+      await _autoScrollContinuously();
+      return;
+    }
     if (index == urls.length - 1) {
       runningAutoPageTurning = false;
       update();
@@ -403,6 +421,70 @@ class ComicReadingPageLogic extends StateController {
     }
     jumpToNextPage();
     autoPageTurning();
+  }
+
+  /// 连续阅读模式下的平滑自动向下滚动。
+  ///
+  /// 打开工具栏/阅读设置面板或放大查看时暂停但不退出；滚到章节末尾自动加载
+  /// 下一章并从章节开头继续；最后一章末尾自动停止。
+  Future<void> _autoScrollContinuously() async {
+    if (_autoScrollLoopRunning) return;
+    _autoScrollLoopRunning = true;
+    try {
+      var lastTick = DateTime.now();
+      while (runningAutoPageTurning && isContinuousMode) {
+        await Future.delayed(const Duration(milliseconds: 16));
+        if (!runningAutoPageTurning || !isContinuousMode) break;
+        final now = DateTime.now();
+        if (tools || showSettings || currentScale > 1.05) {
+          lastTick = now;
+          continue;
+        }
+        if (!scrollController.hasClients) {
+          lastTick = now;
+          continue;
+        }
+        final dt = (now.difference(lastTick).inMicroseconds / 1000000.0)
+            .clamp(0.0, 0.1)
+            .toDouble();
+        lastTick = now;
+        final position = scrollController.position;
+        final maxExtent = position.maxScrollExtent;
+        if (position.pixels >= maxExtent - 2) {
+          if (isAtChapterEnd) {
+            jumpToNextChapter();
+            while (runningAutoPageTurning && isLoading) {
+              await Future.delayed(const Duration(milliseconds: 100));
+            }
+            if (!runningAutoPageTurning) break;
+            // 等新章节列表构建完成
+            await Future.delayed(const Duration(milliseconds: 150));
+            if (!scrollController.hasClients) {
+              lastTick = DateTime.now();
+              continue;
+            }
+            final newPosition = scrollController.position;
+            if (newPosition.pixels > newPosition.minScrollExtent + 2) {
+              scrollController.jumpTo(newPosition.minScrollExtent);
+            }
+            lastTick = DateTime.now();
+            continue;
+          }
+          // 已是最后一章末尾，停止自动翻页
+          runningAutoPageTurning = false;
+          update();
+          break;
+        }
+        final target = (position.pixels + autoScrollSpeed * dt)
+            .clamp(position.minScrollExtent, maxExtent)
+            .toDouble();
+        if (target > position.pixels) {
+          scrollController.jumpTo(target);
+        }
+      }
+    } finally {
+      _autoScrollLoopRunning = false;
+    }
   }
 
   void refresh_() {

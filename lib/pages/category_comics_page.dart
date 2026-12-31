@@ -8,7 +8,6 @@ import 'package:pica_comic/network/base_comic.dart';
 import "package:pica_comic/network/res.dart";
 import 'package:pica_comic/pages/nhentai/nhentai_category_filter_dialog.dart';
 import "package:pica_comic/utils/translations.dart";
-import 'package:pica_comic/utils/nhentai_filter_presets.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 
 class CategoryComicsPage extends StatefulWidget {
@@ -17,6 +16,7 @@ class CategoryComicsPage extends StatefulWidget {
     this.param,
     required this.categoryKey,
     this.displayTitle,
+    this.initialSort,
     super.key,
   });
 
@@ -27,6 +27,9 @@ class CategoryComicsPage extends StatefulWidget {
   final String categoryKey;
 
   final String? displayTitle;
+
+  /// 打开页面时预设的排序 key（如 ''、'&sort=popular-today'），用于从总览页直接套用组合。
+  final String? initialSort;
 
   @override
   State<CategoryComicsPage> createState() => _CategoryComicsPageState();
@@ -42,7 +45,6 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
   bool showCategorySelector = false;
   bool _optionsLoading = false;
   String? _optionsError;
-  List<NhentaiFilterPreset> _presets = const [];
 
   bool get _hasDynamicOptions =>
       source.key == "jm" && data.optionsLoader != null;
@@ -108,6 +110,11 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
           return true;
         }).toList();
         optionsValue = options.map((e) => e.options.keys.first).toList();
+        if (widget.initialSort != null &&
+            options.isNotEmpty &&
+            options[0].options.containsKey(widget.initialSort)) {
+          optionsValue[0] = widget.initialSort!;
+        }
 
         // 初始化选中的分类
         if (widget.param != null && widget.param!.contains(',')) {
@@ -126,9 +133,6 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
     currentParam = widget.param;
     findData();
     super.initState();
-    if (_isNhentai) {
-      _presets = loadNhentaiFilterPresets();
-    }
     if (_hasDynamicOptions) {
       _optionsLoading = true;
       _loadOptions();
@@ -136,131 +140,6 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
   }
 
   bool get _isNhentai => source.key == "nhentai";
-
-  void _applyPreset(NhentaiFilterPreset preset) {
-    setState(() {
-      currentParam = preset.param.isEmpty ? null : preset.param;
-      if (options.isNotEmpty &&
-          options[0].options.containsKey(preset.sort)) {
-        optionsValue[0] = preset.sort;
-      }
-    });
-  }
-
-  Future<void> _renamePreset(NhentaiFilterPreset preset) async {
-    final controller = TextEditingController(text: preset.name);
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text("重命名组合".tl),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(labelText: "组合名称".tl),
-          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text("取消".tl),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: Text("保存".tl),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (name == null || name.isEmpty || name == preset.name) return;
-    if (!mounted) return;
-    final next = _presets
-        .map((p) => p.id == preset.id ? p.copyWith(name: name) : p)
-        .toList();
-    await saveNhentaiFilterPresets(next);
-    if (!mounted) return;
-    setState(() => _presets = next);
-  }
-
-  Future<void> _deletePreset(NhentaiFilterPreset preset) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text("删除组合".tl),
-        content: Text("确定删除组合「${preset.name}」？".tl),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text("取消".tl),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text("删除".tl),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final next = _presets.where((p) => p.id != preset.id).toList();
-    await saveNhentaiFilterPresets(next);
-    if (!mounted) return;
-    setState(() => _presets = next);
-  }
-
-  Widget _buildPresetBar() {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text("我的组合：".tl, style: Theme.of(context).textTheme.bodyMedium),
-          for (final preset in _presets)
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colorScheme.outlineVariant),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  InkWell(
-                    borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(8)),
-                    onTap: () => _applyPreset(preset),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      child: Text(preset.name),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => _renamePreset(preset),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 6),
-                      child: Icon(Icons.edit_outlined,
-                          size: 15, color: colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => _deletePreset(preset),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
-                      child: Icon(Icons.close,
-                          size: 15, color: colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 
   Future<void> _openFilterDialog() async {
     if (_isNhentai) {
@@ -278,15 +157,12 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
                   options[0].options.containsKey(sort)) {
                 optionsValue[0] = sort;
               }
-              _presets = loadNhentaiFilterPresets();
             });
           },
         ),
       );
       if (!mounted) return;
-      setState(() {
-        _presets = loadNhentaiFilterPresets();
-      });
+      setState(() {});
       return;
     }
 
@@ -422,7 +298,6 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
         ),
         content: Column(
           children: [
-            if (_isNhentai && _presets.isNotEmpty) _buildPresetBar(),
             if (!_isNhentai && selectedCategories.length > 1) ...[
               Padding(
                 padding: const EdgeInsets.all(8.0),
@@ -512,7 +387,6 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
       ),
       body: Column(
         children: [
-          if (_isNhentai && _presets.isNotEmpty) _buildPresetBar(),
           // 显示已选分类
           if (!_isNhentai && selectedCategories.length > 1) ...[
             Padding(

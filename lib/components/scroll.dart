@@ -77,10 +77,15 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
             });
           }
           if (!_isMouseScroll) return;
+          if (!_controller.hasClients) return;
+          // 界面滚轮滚动倍率（settings[122]，仅桌面生效；手机默认 1.0）
+          final wheelMultiplier =
+              App.isDesktop ? currentInterfaceWheelMultiplier() : 1.0;
           var currentLocation = _controller.position.pixels;
           _futurePosition ??= currentLocation;
           double k = (_futurePosition! - currentLocation).abs() / 1600 + 1;
-          _futurePosition = _futurePosition! + pointerSignal.scrollDelta.dy * k;
+          _futurePosition = _futurePosition! +
+              pointerSignal.scrollDelta.dy * k * wheelMultiplier;
           _futurePosition = _futurePosition!.clamp(
               _controller.position.minScrollExtent,
               _controller.position.maxScrollExtent);

@@ -665,45 +665,99 @@ class _ReadingSettingsState extends State<ReadingSettings> {
             },
           ),
         ),
-        // 自动翻页时间间隔
-        SliverToBoxAdapter(
-          child: ListTile(
-            leading: const Icon(Icons.timer_sharp),
-            title: Text("自动翻页时间间隔".tl),
-            subtitle: Slider(
-              max: 20,
-              min: 0,
-              divisions: 20,
-              value: int.parse(appdata.getReaderSetting(
-                isEnabledSpecificSettings ? comicId : null,
-                isEnabledSpecificSettings ? sourceKey : null,
-                33,
-              )).toDouble(),
-              onChanged: (v) {
-                if (v == 0) return;
-                appdata.setReaderSetting(
+        // 非连续阅读模式：自动翻页时间间隔
+        if (appdata.getReaderSetting(
+                  isEnabledSpecificSettings ? comicId : null,
+                  isEnabledSpecificSettings ? sourceKey : null,
+                  9,
+                ) != "4")
+          SliverToBoxAdapter(
+            child: ListTile(
+              leading: const Icon(Icons.timer_sharp),
+              title: Text("自动翻页时间间隔".tl),
+              subtitle: Slider(
+                max: 20,
+                min: 0,
+                divisions: 20,
+                value: int.parse(appdata.getReaderSetting(
                   isEnabledSpecificSettings ? comicId : null,
                   isEnabledSpecificSettings ? sourceKey : null,
                   33,
-                  v.toInt().toString(),
-                );
-                appdata.updateSettings();
-                setState(() {});
-              },
-            ),
-            trailing: SizedBox(
-              width: 40,
-              child: Text(
-                "${appdata.getReaderSetting(
-                  isEnabledSpecificSettings ? comicId : null,
-                  isEnabledSpecificSettings ? sourceKey : null,
-                  33,
-                )}s",
-                style: const TextStyle(fontSize: 14),
+                )).toDouble(),
+                onChanged: (v) {
+                  if (v == 0) return;
+                  appdata.setReaderSetting(
+                    isEnabledSpecificSettings ? comicId : null,
+                    isEnabledSpecificSettings ? sourceKey : null,
+                    33,
+                    v.toInt().toString(),
+                  );
+                  appdata.updateSettings();
+                  setState(() {});
+                },
+              ),
+              trailing: SizedBox(
+                width: 40,
+                child: Text(
+                  "${appdata.getReaderSetting(
+                    isEnabledSpecificSettings ? comicId : null,
+                    isEnabledSpecificSettings ? sourceKey : null,
+                    33,
+                  )}s",
+                  style: const TextStyle(fontSize: 14),
+                ),
               ),
             ),
           ),
-        ),
+        // 连续阅读模式：自动翻页平滑滚动速度（像素/秒，10-400）
+        if (appdata.getReaderSetting(
+                  isEnabledSpecificSettings ? comicId : null,
+                  isEnabledSpecificSettings ? sourceKey : null,
+                  9,
+                ) == "4")
+          SliverToBoxAdapter(
+            child: StatefulBuilder(builder: (context, setSliderState) {
+              String? settingId() =>
+                  isEnabledSpecificSettings ? comicId : null;
+              String? settingSource() =>
+                  isEnabledSpecificSettings ? sourceKey : null;
+
+              double readSpeed() {
+                final raw = appdata.getReaderSetting(
+                  settingId(),
+                  settingSource(),
+                  123,
+                );
+                final v = double.tryParse(raw.trim());
+                return (v == null || v <= 0)
+                    ? 60
+                    : v.clamp(10.0, 400.0).toDouble();
+              }
+
+              final value = readSpeed();
+              return ListTile(
+                leading: const Icon(Icons.swipe_vertical),
+                title: Text("自动翻页滚动速度".tl),
+                subtitle: Slider(
+                  value: value,
+                  min: 10,
+                  max: 400,
+                  divisions: 39,
+                  onChanged: (v) {
+                    appdata.setReaderSetting(
+                      settingId(),
+                      settingSource(),
+                      123,
+                      v.round().toString(),
+                    );
+                    setSliderState(() {});
+                  },
+                  onChangeEnd: (_) => appdata.updateSettings(),
+                ),
+                trailing: Text("${value.round()} px/s"),
+              );
+            }),
+          ),
         // 保持屏幕常亮
         if (App.isAndroid)
           SliverToBoxAdapter(

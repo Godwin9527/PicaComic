@@ -67,10 +67,10 @@ const List<SyncScopeGroup> syncScopeGroups = [
   SyncScopeGroup(
     id: 'reading',
     title: '阅读',
-    description: '翻页手势、阅读布局、阅读器显示、已保存评论与详情缓存',
+    description: '翻页手势、阅读布局、阅读器显示、滚轮与自动翻页速度、已保存评论与详情缓存',
     settingIndices: [
       0, 4, 7, 9, 14, 18, 28, 33, 36, 40, 41, 43, 49, 55, 57, 64, 70, 76, 92,
-      95, 98, 99, 102, 104, 120
+      95, 98, 99, 102, 104, 120, 123
     ],
     files: ['details_cache.db'],
     dirs: ['chapter_comments', 'comic_comments'],
@@ -215,7 +215,7 @@ List<int> uncoveredSyncSettingIndices() {
     covered.addAll(group.settingIndices);
   }
   return [
-    for (var i = 0; i < 123; i++)
+    for (var i = 0; i < 124; i++)
       if (!covered.contains(i) && !alwaysSyncSettingIndices.contains(i)) i
   ];
 }

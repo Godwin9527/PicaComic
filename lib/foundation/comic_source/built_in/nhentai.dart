@@ -169,7 +169,16 @@ class _NhentaiComicTile extends ComicTile {
   const _NhentaiComicTile(this.comic, {this.addonMenuOptions});
 
   @override
-  String get description => comic.lang;
+  String get description {
+    final lang = comic.lang;
+    if (App.locale.languageCode != "zh") return lang;
+    return switch (lang) {
+      "English" => "英语",
+      "日本語" => "日语",
+      "中文" => "中文",
+      _ => lang.translateTagsToCN,
+    };
+  }
 
   @override
   Widget get image => AnimatedImage(

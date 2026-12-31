@@ -195,6 +195,38 @@ class _ReadingSettingsState extends State<ReadingSettings> {
           ),
           title: Text("自动翻页时间间隔".tl),
         ),
+        ListTile(
+          leading: const Icon(Icons.swipe_vertical),
+          title: Text("自动翻页滚动速度".tl),
+          subtitle: StatefulBuilder(builder: (context, setSliderState) {
+            double readSpeed() {
+              if (appdata.settings.length <= 123) return 60;
+              final v = double.tryParse(appdata.settings[123].trim());
+              return (v == null || v <= 0) ? 60 : v.clamp(10.0, 400.0).toDouble();
+            }
+
+            final value = readSpeed();
+            return Slider(
+              value: value,
+              min: 10,
+              max: 400,
+              divisions: 39,
+              onChanged: (v) {
+                while (appdata.settings.length <= 123) {
+                  appdata.settings.add("60");
+                }
+                appdata.settings[123] = v.round().toString();
+                appdata.updateSettings();
+                setSliderState(() {});
+                setState(() {});
+              },
+            );
+          }),
+          trailing: Text(
+            "${appdata.settings.length > 123 ? appdata.settings[123] : "60"} px/s",
+            style: const TextStyle(fontSize: 14),
+          ),
+        ),
         SwitchSetting(
           title: "宽屏时显示控制按钮".tl,
           settingsIndex: 4,

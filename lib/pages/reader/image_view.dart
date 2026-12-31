@@ -453,7 +453,10 @@ extension ImageExt on ComicReadingPage {
         child: NotificationListener<ScrollUpdateNotification>(
           child: ReaderWheelArea(child: body),
           onNotification: (notification) {
-            TapController.lastScrollTime = DateTime.now();
+            // 自动翻页平滑滚动时不更新时间戳，保证单击仍能呼出工具栏（呼出后暂停滚动）
+            if (!logic.runningAutoPageTurning) {
+              TapController.lastScrollTime = DateTime.now();
+            }
             if (!logic.scrollController.hasClients) return false;
             return true;
           },

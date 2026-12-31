@@ -71,8 +71,9 @@ class _SettingsSearchEntry {
         '自动翻页方式' =>
           '阅读模式',
         // Only one of the two shows at a time, by auto turning mode.
-        '自动滚动速度' => '自动翻页间隔',
-        '自动翻页间隔' => '自动滚动速度',
+        '自动滚动速度' => '自动翻页滚动速度',
+        '自动翻页间隔' => '自动翻页滚动速度',
+        '自动翻页滚动速度' => '自动翻页间隔',
         '刷新颜色' || '刷新间隔（页）' || '刷新时长（毫秒）' => '翻页时全屏刷新',
         '水波纹速度' => '水波纹翻页',
         '解锁方式' => '需要授权',
@@ -101,6 +102,7 @@ class _SettingsSearchEntry {
       if (const [
         '自动翻页方式',
         '自动翻页间隔',
+        '自动翻页滚动速度',
         '自动滚动速度',
         '鼠标滚动速度',
         '预加载图片数量',
@@ -410,6 +412,11 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
     keywords: ["auto", "scroll"],
   ),
   _SettingsSearchEntry("自动翻页间隔", 1, keywords: ["auto"]),
+  _SettingsSearchEntry(
+    "自动翻页滚动速度",
+    1,
+    keywords: ["auto", "scroll", "连续", "平滑"],
+  ),
   _SettingsSearchEntry("自动滚动速度", 1, keywords: ["auto", "scroll"]),
   _SettingsSearchEntry("鼠标滚动速度", 1, keywords: ["scroll"]),
   _SettingsSearchEntry("预加载图片数量", 1, keywords: ["preload"]),

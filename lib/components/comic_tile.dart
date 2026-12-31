@@ -435,6 +435,25 @@ abstract class ComicTile extends StatelessWidget {
       ),
     );
   }
+  /// 桌面海报卡片标签统一转中文：已翻译的直接幂等返回，
+  /// 带 namespace 的（如 artist:xxx）按命名空间翻译，其余按标签表翻译。
+  String _posterTagText(String raw) {
+    final tag = raw.trim();
+    if (tag.isEmpty) return tag;
+    if (App.locale.languageCode != "zh") return tag;
+    final lower = tag.toLowerCase();
+    String result;
+    if (lower.contains(':')) {
+      final index = lower.indexOf(':');
+      final namespace = lower.substring(0, index).trim();
+      final value = lower.substring(index + 1).trim();
+      result = TagsTranslation.translationTagWithNamespace(value, namespace);
+    } else {
+      result = TagsTranslation.translationTagWithNamespace(lower, "tag");
+    }
+    return result.trim().isEmpty ? tag : result;
+  }
+
   /// 桌面端海报网格卡片：上方大封面（2:3），下方固定高度的标题 / 元信息 /
   /// 可选标签区，保证每张卡片同宽等高、网格整齐对齐。
   Widget _buildPosterMode(BuildContext context, DesktopGridConfig config) {
@@ -520,7 +539,10 @@ abstract class ComicTile extends StatelessWidget {
               if (tag.trim().isNotEmpty) tag.trim(),
         ];
         final tagText = config.tagCount > 0 && tagList.isNotEmpty
-            ? tagList.take(config.tagCount).map((e) => "#$e").join(" ")
+            ? tagList
+                .take(config.tagCount)
+                .map((e) => "#${_posterTagText(e)}")
+                .join(" ")
             : "";
 
         return Material(

@@ -36,6 +36,7 @@ import 'package:pica_comic/pages/reader/comic_reading_page.dart';
 import 'package:pica_comic/pages/show_image_page.dart';
 import 'package:pica_comic/utils/extensions.dart';
 import 'package:pica_comic/utils/desktop_grid.dart';
+import 'package:pica_comic/utils/wheel_scroll.dart';
 import 'package:pica_comic/utils/io_tools.dart';
 import 'package:pica_comic/utils/io.dart';
 import 'package:pica_comic/utils/tags_translation.dart';

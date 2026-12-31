@@ -258,6 +258,18 @@ extension ToolBar on ComicReadingPage {
                               !logic.runningAutoPageTurning;
                           logic.update();
                           logic.autoPageTurning();
+                          if (logic.runningAutoPageTurning &&
+                              logic.isContinuousMode) {
+                            // 连续模式为平滑滚动，收起工具栏与设置面板后再开始
+                            Future.delayed(
+                                const Duration(milliseconds: 120), () {
+                              if (!logic.runningAutoPageTurning) return;
+                              logic.tools = false;
+                              logic.showSettings = false;
+                              logic.update();
+                              _setReaderSystemUi(showBars: false);
+                            });
+                          }
                         },
                       ),
                       if (showEps)

@@ -6,9 +6,13 @@ library;
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:pica_comic/base.dart';
 
 const int nhentaiFilterPresetsSettingIndex = 121;
+
+/// 组合列表变更计数：保存/删除后自增，供界面（如 NH 分类总览页）即时刷新。
+final ValueNotifier<int> nhentaiFilterPresetsRevision = ValueNotifier<int>(0);
 
 class NhentaiFilterPreset {
   const NhentaiFilterPreset({
@@ -108,4 +112,5 @@ Future<void> saveNhentaiFilterPresets(
   appdata.settings[nhentaiFilterPresetsSettingIndex] =
       encodeNhentaiFilterPresets(presets);
   await appdata.updateSettings();
+  nhentaiFilterPresetsRevision.value++;
 }
