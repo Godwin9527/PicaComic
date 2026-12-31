@@ -68,7 +68,7 @@ flutter build apk --release
   - 备份 `D:/A-01-save/03-AI备份/PicaComic/20270101_0123_v5.1.13_NH组合移至分类总览页前/`、`D:/A-01-save/03-AI备份/PicaComic/20270101_0130_v5.1.14_滚轮倍率与标签翻译修复前/`。
   - tag `v5.1.15` 触发 Actions `53010259654` 四 job（version/windows/android/release）全绿并自动发布 Release `v5.1.15`（3 签 APK + `PicaComic-5.1.15-windows.zip`，4 资产 uploaded）。
 
-- `待提交`：5.1.16+46221，全局错误信息中文化：新增 `lib/utils/error_message.dart`（`describeError` / `humanizeErrorText`：按 TLS 握手、DNS、连接被拒/中断、超时、HTTP 状态码（400–504）、Cloudflare、登录失效、空数据、解析/类型、文件系统、取消、通用网络等归类，输出中文「原因 / 可能原因 / 建议 / 原始错误」，已是中文或内部哨兵值（如 `Content Warning`）原样返回；`isNetworkError`）；
+- `896b682d`：5.1.16+46221，全局错误信息中文化：新增 `lib/utils/error_message.dart`（`describeError` / `humanizeErrorText`：按 TLS 握手、DNS、连接被拒/中断、超时、HTTP 状态码（400–504）、Cloudflare、登录失效、空数据、解析/类型、文件系统、取消、通用网络等归类，输出中文「原因 / 可能原因 / 建议 / 原始错误」，已是中文或内部哨兵值（如 `Content Warning`）原样返回；`isNetworkError`）；
   `lib/network/res.dart`：`errorMessage` 改为基于 `_rawError` 的 getter，访问时自动中文化（原始英文保留在「原始错误」行，兼容 `contains("Login expired"/"Empty data"/"handshake")` 与 `== "Content Warning"` 等既有判断）；`errorMessageWithoutNull` 兜底改中文；
   `lib/pages/comic_page.dart`：一键收藏三项 catch 用 `describeError(e)`，结果对话框失败项改为「标题 + 多行中文详细原因 + 建议」排版；
   `lib/components/message.dart`：Toast 文本加最大宽度约束（屏宽−64）与 6 行省略，容纳多行错误；
