@@ -56,12 +56,13 @@ flutter build apk --release
 - `72075539`：5.1.8+46213，`android/gradle.properties` 改 `org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G` 修复 CI Android 构建 OOM；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0305_v5.1.7_修复CI_Android构建OOM前/`。Actions `52592654095` 四 job 全绿，Release `v5.1.8` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.8。
 - `2a2f6a5e`：5.1.9+46214，新增「显示同步过程与结果」开关（`settings[114]`，默认开，随同步包、归 APP 分组；关闭后启动自动同步静默执行，成功不提示、失败仍弹出详细错误对话框）；搜索数字 ID 新增「自动打开数字 ID」（`settings[115]`，默认关）与「数字 ID 优先源」（`settings[116]`，默认空），归「浏览」分组，数字 ID 规则优先于聚合搜索；探索设置附详细说明；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0350_v5.1.8_同步弹窗开关与数字ID搜索改造前/`。Actions `52600400792` 四 job 全绿，Release `v5.1.9` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.9。
 - `2a403f3b`：5.1.10+46215，应用内检查更新抗限流：`_latestRelease()` 先走 GitHub API，失败（如未认证 403 限流/超时/不可达）自动回退请求 `github.com/.../releases/latest`（不跟随重定向，从 `Location` 解析 tag）；回退模式更新对话框改为「打开发布页面」浏览器下载；手动检查失败弹窗显示具体原因（`describeUpdateException`）并提供打开发布页按钮；更新历史页错误可读化 + 发布页入口；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0445_v5.1.9_检查更新回退网页与失败原因前/`。Actions `52610061000` 四 job 全绿，Release `v5.1.10` 4 资产齐全，`/releases/latest` = v5.1.10。
+- `6d7ecfa2`：5.1.11+46216，漫画详情页操作栏「点赞」前新增「一键收藏」按钮，单向补充 点赞 + 平台默认收藏夹 + 本地收藏夹（已完成项跳过、不取消、不移动、不重复添加；全部完成时无动作无提示；有失败项弹「一键收藏结果」对话框逐项说明）；`settings[117]` 一键收藏默认本地收藏夹（空=默认收藏夹，不存在自动创建），本地收藏设置页新增下拉，归本地收藏分组；各源补充 `oneClickLike/oneClickIsPlatformFavorited/oneClickAddPlatformFavorite`（JM/PicACG/EH/NH/绅士漫画 + JS 源通用逻辑）；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-31_0301_v5.1.10_一键收藏功能前/`。tag 触发的 Actions `52819198288` 长时间 queued 被取消，改 `gh workflow run build-release.yml` 手动触发 `52823286279` 四 job 全绿，Release `v5.1.11` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.11。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.10+46215；`v5.1.10` 已发布（CI `52610061000` 全绿）。
-- 本地 Android：`PicaComic-Android-5.1.10/`（versionCode 46215 / versionName 5.1.10，三签 APK 齐全）。
-- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.10。
+- 当前版本 5.1.11+46216；`v5.1.11` 已发布（CI `52823286279` 全绿）。
+- 本地 Android：`PicaComic-Android-5.1.11/`（versionCode 46216 / versionName 5.1.11，三签 APK 齐全）。
+- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.11（64 个文件与构建产物一致）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -78,7 +79,7 @@ flutter build apk --release
 - `gh` 在仓库内默认解析到 `upstream`（ccbkv）而非 `origin`：所有查询/监听/发布必须显式 `-R Godwin9527/PicaComic`。
 
 ## 待办
-- 手机端实际安装 `v5.1.10` APK（`PicaComic-Android-5.1.10/`），验证应用内「检查更新」：API 限流时自动回退并提示新版本、打开发布页下载；失败时弹窗显示具体原因；设置 → 历史版本页可正常加载或给出原因。
+- 手机端实际安装 `v5.1.11` APK（`PicaComic-Android-5.1.11/`），验证「一键收藏」：在 JM/PicACG/EH/NH/绅士漫画 详情页点赞前出现按钮；已点赞只补收藏、已在平台只补本地、全部完成时无提示；未登录时弹结果对话框；本地收藏设置页「一键收藏默认收藏夹」下拉可切换并随同步包跨设备生效。
 - Windows 应用运行时会锁住 `PicaComic-Windows/` 内 exe/dll：本地构建同步前需先关闭正在运行的 `pica_comic.exe`（本次同步曾因此 `PermissionError: [WinError 32]`，构建产物在 `build/windows/x64/runner/Release` 可直接补拷）。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
@@ -128,3 +129,9 @@ flutter build apk --release
    - `lib/pages/settings/app_updater_history.dart`：请求改走 `DioFactory.downloadDio` 并抛 `UpdateFetchException`，错误页显示具体原因 + 「前往 GitHub 发布页查看」按钮。
    - `lib/network/update.dart`：新增 `kProjectReleasesPageUrl`。
    - 合并注意：上游若重构更新器/更新协议，保留 API 失败回退发布页 302 解析与失败原因直显（`api.github.com` 未认证 60 次/小时/IP，共享出口必限流）。
+9. **一键收藏（5.1.11 新增）**
+   - `lib/pages/comic_page.dart`：`ComicPageLogic` 新增 `oneClickSupportsLike`、`oneClickLike()`、`oneClickSupportsPlatformFavorite`、`oneClickIsPlatformFavorited()`、`oneClickAddPlatformFavorite()`（基类默认不支持，各源覆盖）；`BaseComicPage.buildActions` 在点赞按钮前插入「一键收藏」按钮与 `oneClickFavorite()`（按项补充、全部完成无动作、有失败项弹 `showOneClickFavoriteResultDialog`、`oneClickFavoriteRunning` 防连点）；文件尾部新增 `OneClickFavoriteState`、`OneClickFavoriteItem`、`resolveOneClickLocalFolder()`、`pickDefaultPlatformFolder()`、`showOneClickFavoriteResultDialog()`。
+   - 各源页面：`jm_comic_page.dart` / `picacg/comic_page.dart` / `ehentai/eh_gallery_page.dart` / `nhentai/comic_page.dart` / `htmanga/ht_comic_page.dart` 覆盖一键收藏三项；本地收藏用 `toLocalFavoriteItem()` + `LocalFavoritesManager().findWithModel(item)` 判重、`addComic(folder, item)` 写入；全部成功且至少有新增时 toast「一键收藏完成：…」，全部跳过则无任何提示。
+   - `lib/base.dart`：`settings` 新增 117（一键收藏默认本地收藏夹，空=默认收藏夹）；`lib/utils/sync_scope.dart`：117 归「本地收藏」分组，`uncoveredSyncSettingIndices` 上限改为 118。
+   - `lib/pages/settings/local_favorite_settings.dart`：新增「一键收藏默认收藏夹」下拉（含「默认收藏夹（没有时自动创建）」项）；`settings_search.dart` 补一条搜索索引。
+   - 合并注意：上游若改写 `buildActions` 或各源 `openFavoritePanel`，保留按钮位置（点赞前）与单向补充语义；`settings[51]`（快速收藏）不得改动。
