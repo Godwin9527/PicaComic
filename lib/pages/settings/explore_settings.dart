@@ -203,107 +203,111 @@ Widget buildExploreSettings(BuildContext context, bool popUp) {
         },
       ),
       SettingsTitle("漫画块".tl),
-      SelectSetting(
-        leading: const Icon(Icons.web),
-        title: "漫画块显示模式".tl,
-        initialValue: int.parse(appdata.settings[44].split(',').first),
-        onChanged: (i) {
-          var settings = appdata.settings[44].split(',');
-          settings[0] = i.toString();
-          if(settings.length == 1){
-            settings.add("1.0");
+      if (App.isDesktop)
+        const _DesktopComicBlockSettings()
+      else ...[
+        SelectSetting(
+          leading: const Icon(Icons.web),
+          title: "漫画块显示模式".tl,
+          initialValue: int.parse(appdata.settings[44].split(',').first),
+          onChanged: (i) {
+            var settings = appdata.settings[44].split(',');
+            settings[0] = i.toString();
+            if(settings.length == 1){
+              settings.add("1.0");
+            }
+            appdata.settings[44] = settings.join(',');
+            appdata.updateSettings();
+            MyApp.updater?.call();
+          },
+          values: ["详细".tl, "简略".tl],
+        ),
+        StatefulBuilder(builder: (context, setState){
+          if (App.isFluent) {
+            return fluent.ListTile(
+              leading: const Icon(Icons.crop_free),
+              title: Text("漫画块大小".tl),
+              subtitle: fluent.Slider(
+                max: 1.25,
+                min: 0.75,
+                divisions: 10,
+                value: double.parse(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
+                onChangeEnd: (v){
+                  appdata.updateSettings();
+                },
+                onChanged: (v) {
+                  var settings = appdata.settings[44].split(',');
+                  if(settings.length == 1){
+                    settings.add(v.toStringAsFixed(2));
+                  } else {
+                    settings[1] = v.toStringAsFixed(2);
+                  }
+                  setState((){
+                    appdata.settings[44] = settings.join(',');
+                  });
+                },
+              ),
+              trailing: Text(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
+            );
           }
-          appdata.settings[44] = settings.join(',');
-          appdata.updateSettings();
-          MyApp.updater?.call();
-        },
-        values: ["详细".tl, "简略".tl],
-      ),
-      StatefulBuilder(builder: (context, setState){
-        if (App.isFluent) {
-          return fluent.ListTile(
-            leading: const Icon(Icons.crop_free),
-            title: Text("漫画块大小".tl),
-            subtitle: fluent.Slider(
-              max: 1.25,
-              min: 0.75,
-              divisions: 10,
-              value: double.parse(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
-              onChangeEnd: (v){
-                appdata.updateSettings();
-              },
-              onChanged: (v) {
-                var settings = appdata.settings[44].split(',');
-                if(settings.length == 1){
-                  settings.add(v.toStringAsFixed(2));
-                } else {
-                  settings[1] = v.toStringAsFixed(2);
-                }
-                setState((){
-                  appdata.settings[44] = settings.join(',');
-                });
-              },
-            ),
-            trailing: Text(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: SizedBox(
-            width: double.infinity,
-            height: 64,
-            child: Row(
-              children: [
-                const SizedBox(width: 16,),
-                const Icon(Icons.crop_free),
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 0,
-                        left: 12,
-                        right: 0,
-                        child: Text("漫画块大小".tl, style: const TextStyle(
-                            fontSize: 16
-                        ),),
-                      ),
-                      Positioned(
-                        left: -8,
-                        right: 0,
-                        bottom: 0,
-                        child: Slider(
-                          max: 1.25,
-                          min: 0.75,
-                          divisions: 10,
-                          value: double.parse(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
-                          overlayColor: WidgetStateColor.resolveWith(
-                                  (states) => Colors.transparent),
-                          onChangeEnd: (v){
-                            appdata.updateSettings();
-                          },
-                          onChanged: (v) {
-                            var settings = appdata.settings[44].split(',');
-                            if(settings.length == 1){
-                              settings.add(v.toStringAsFixed(2));
-                            } else {
-                              settings[1] = v.toStringAsFixed(2);
-                            }
-                            setState((){
-                              appdata.settings[44] = settings.join(',');
-                            });
-                          },
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: SizedBox(
+              width: double.infinity,
+              height: 64,
+              child: Row(
+                children: [
+                  const SizedBox(width: 16,),
+                  const Icon(Icons.crop_free),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 0,
+                          left: 12,
+                          right: 0,
+                          child: Text("漫画块大小".tl, style: const TextStyle(
+                              fontSize: 16
+                          ),),
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          left: -8,
+                          right: 0,
+                          bottom: 0,
+                          child: Slider(
+                            max: 1.25,
+                            min: 0.75,
+                            divisions: 10,
+                            value: double.parse(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
+                            overlayColor: WidgetStateColor.resolveWith(
+                                    (states) => Colors.transparent),
+                            onChangeEnd: (v){
+                              appdata.updateSettings();
+                            },
+                            onChanged: (v) {
+                              var settings = appdata.settings[44].split(',');
+                              if(settings.length == 1){
+                                settings.add(v.toStringAsFixed(2));
+                              } else {
+                                settings[1] = v.toStringAsFixed(2);
+                              }
+                              setState((){
+                                appdata.settings[44] = settings.join(',');
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
-                const SizedBox(width: 32,),
-              ],
+                  Text(appdata.settings[44].split(',').elementAtOrNull(1) ?? "1.00"),
+                  const SizedBox(width: 32,),
+                ],
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        }),
+      ],
       SelectSettingWithAppdata(
         title: "漫画块缩略图布局".tl,
         settingsIndex: 66,
@@ -412,4 +416,180 @@ Map<String, String> networkFavorites(){
       if(source.favoriteData != null)
         source.key: source.favoriteData!.title.tl
   };
+}
+
+/// 桌面端漫画块设置（海报网格 / 经典详细 / 极简封面 + 数字自定义）。
+class _DesktopComicBlockSettings extends StatefulWidget {
+  const _DesktopComicBlockSettings();
+
+  @override
+  State<_DesktopComicBlockSettings> createState() =>
+      _DesktopComicBlockSettingsState();
+}
+
+class _DesktopComicBlockSettingsState
+    extends State<_DesktopComicBlockSettings> {
+  DesktopGridConfig get _config => DesktopGridConfig.parse(
+        appdata.settings.length > DesktopGridConfig.settingIndex
+            ? appdata.settings[DesktopGridConfig.settingIndex]
+            : null,
+      );
+
+  void _setConfig(DesktopGridConfig next) {
+    while (appdata.settings.length <= DesktopGridConfig.settingIndex) {
+      appdata.settings.add("");
+    }
+    appdata.settings[DesktopGridConfig.settingIndex] = next.encode();
+    setState(() {});
+  }
+
+  void _persist() {
+    appdata.updateSettings();
+    MyApp.updater?.call();
+  }
+
+  Widget _numberTile({
+    required IconData icon,
+    required String title,
+    required double value,
+    required double min,
+    required double max,
+    required int divisions,
+    required String Function(double) display,
+    required DesktopGridConfig Function(DesktopGridConfig, double) apply,
+  }) {
+    final v = value.clamp(min, max).toDouble();
+    void onChanged(double raw) {
+      _setConfig(apply(_config, raw.roundToDouble()));
+    }
+
+    if (App.isFluent) {
+      return fluent.ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: fluent.Slider(
+          value: v,
+          min: min,
+          max: max,
+          divisions: divisions,
+          onChanged: onChanged,
+          onChangeEnd: (_) => _persist(),
+        ),
+        trailing: Text(display(v)),
+      );
+    }
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Slider(
+        value: v,
+        min: min,
+        max: max,
+        divisions: divisions,
+        onChanged: onChanged,
+        onChangeEnd: (_) => _persist(),
+      ),
+      trailing: Text(display(v)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = _config;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectSetting(
+          leading: const Icon(Icons.grid_view),
+          title: "桌面漫画块布局",
+          initialValue: cfg.layout,
+          onChanged: (i) {
+            _setConfig(cfg.copyWith(layout: i));
+            _persist();
+          },
+          values: ["海报网格".tl, "经典详细列表".tl, "极简封面".tl],
+        ),
+        if (cfg.isPoster) ...[
+          _numberTile(
+            icon: Icons.view_column_outlined,
+            title: "每行固定列数".tl,
+            value: cfg.columns.toDouble(),
+            min: 2,
+            max: 8,
+            divisions: 6,
+            display: (v) => "${v.round()} 列",
+            apply: (c, v) => c.copyWith(columns: v.round()),
+          ),
+          _numberTile(
+            icon: Icons.space_bar,
+            title: "卡片间距".tl,
+            value: cfg.spacing,
+            min: 4,
+            max: 32,
+            divisions: 28,
+            display: (v) => "${v.round()} px",
+            apply: (c, v) => c.copyWith(spacing: v.roundToDouble()),
+          ),
+          _numberTile(
+            icon: Icons.text_fields,
+            title: "标题字体大小".tl,
+            value: cfg.titleSize,
+            min: 12,
+            max: 22,
+            divisions: 10,
+            display: (v) => "${v.round()} px",
+            apply: (c, v) => c.copyWith(titleSize: v.roundToDouble()),
+          ),
+          _numberTile(
+            icon: Icons.format_line_spacing,
+            title: "标题最多行数".tl,
+            value: cfg.titleLines.toDouble(),
+            min: 1,
+            max: 4,
+            divisions: 3,
+            display: (v) => "${v.round()} 行",
+            apply: (c, v) => c.copyWith(titleLines: v.round()),
+          ),
+          _numberTile(
+            icon: Icons.notes,
+            title: "元信息字体大小".tl,
+            value: cfg.metaSize,
+            min: 10,
+            max: 18,
+            divisions: 8,
+            display: (v) => "${v.round()} px",
+            apply: (c, v) => c.copyWith(metaSize: v.roundToDouble()),
+          ),
+          _numberTile(
+            icon: Icons.sell_outlined,
+            title: "标签显示数量".tl,
+            value: cfg.tagCount.toDouble(),
+            min: 0,
+            max: 10,
+            divisions: 10,
+            display: (v) => v.round() == 0 ? "不显示" : "${v.round()} 个",
+            apply: (c, v) => c.copyWith(tagCount: v.round()),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              "仅桌面端生效，收藏夹、本地收藏、历史、发现、分类、搜索结果、下载、关注更新等漫画列表统一使用该布局。\n"
+              "海报网格：每张卡片由固定列数均分整行，封面 2:3；标题区固定预留所选行数的高度（短标题同样占位），保证所有卡片等高对齐；超出标题行数才省略，鼠标悬停可查看完整标题。\n"
+              "列数固定后不随窗口宽度变化；间距与字号均为具体像素值（px）。这些设置随同步包同步（「浏览」分组）。",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ] else ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              "经典详细列表 / 极简封面沿用原样式；切回「海报网格」即可使用列数、间距、字号等数字设置。",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

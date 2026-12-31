@@ -872,7 +872,7 @@ class _SearchResultPageState extends State<_SearchResultPage> {
         context: context,
         builder: (context) => NhentaiCategoryFilterDialog(
           initialParam: nhentaiCategoryFilterParam,
-          onConfirm: (nextParam) {
+          onConfirm: (nextParam, sort) {
             setState(() {
               nhentaiCategoryFilterParam = nextParam;
               keyword = _buildSearchKeyword(controller.text);

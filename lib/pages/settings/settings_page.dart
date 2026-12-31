@@ -52,6 +52,7 @@ import '../../utils/io.dart';
 import '../welcome_page.dart';
 import '../logs_page.dart';
 import 'package:pica_comic/utils/translations.dart';
+import 'package:pica_comic/utils/desktop_grid.dart';
 import 'package:pica_comic/utils/font_manager.dart';
 import 'package:pica_comic/pages/settings/font_management_page.dart';
 import 'package:pica_comic/pages/settings/file_manager_page.dart';
@@ -2177,6 +2178,65 @@ class _SettingsPageState extends State<SettingsPage> implements PopEntry {
     }
   }
 
+  /// 全局界面文字大小（settings[119]，80%–150%，步进 5%）。
+  Widget _buildUiTextScaleTile() {
+    void apply(int percent) {
+      while (appdata.settings.length <= 119) {
+        appdata.settings.add("");
+      }
+      appdata.settings[119] = percent.clamp(80, 150).toString();
+    }
+
+    return StatefulBuilder(builder: (context, setLocalState) {
+      final current = (() {
+        final raw = appdata.settings.length > 119
+            ? appdata.settings[119].trim()
+            : '';
+        return (int.tryParse(raw) ?? 100).clamp(80, 150);
+      })();
+      void onChanged(double v) {
+        apply(v.round());
+        setLocalState(() {});
+      }
+
+      void onChangeEnd(double v) {
+        apply(v.round());
+        setLocalState(() {});
+        appdata.updateSettings();
+        MyApp.updater?.call();
+      }
+
+      if (App.isFluent) {
+        return fluent.ListTile(
+          leading: const Icon(Icons.format_size),
+          title: Text("界面文字大小".tl),
+          subtitle: fluent.Slider(
+            value: current.toDouble(),
+            min: 80,
+            max: 150,
+            divisions: 14,
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
+          ),
+          trailing: Text("$current%"),
+        );
+      }
+      return ListTile(
+        leading: const Icon(Icons.format_size),
+        title: Text("界面文字大小".tl),
+        subtitle: Slider(
+          value: current.toDouble(),
+          min: 80,
+          max: 150,
+          divisions: 14,
+          onChanged: onChanged,
+          onChangeEnd: onChangeEnd,
+        ),
+        trailing: Text("$current%"),
+      );
+    });
+  }
+
   Widget buildFluentAppearanceSettings(BuildContext context) {
     return Column(
       children: [
@@ -2259,6 +2319,7 @@ class _SettingsPageState extends State<SettingsPage> implements PopEntry {
             App.to(context, () => const FontManagementPage());
           },
         ),
+        _buildUiTextScaleTile(),
         fluent.ListTile(
           leading: const Icon(Icons.dark_mode),
           title: Text("深色模式".tl),
@@ -2598,6 +2659,7 @@ class _SettingsPageState extends State<SettingsPage> implements PopEntry {
               App.to(context, () => const FontManagementPage());
             },
           ),
+          _buildUiTextScaleTile(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: _themeModes(),

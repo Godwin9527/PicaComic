@@ -8,17 +8,24 @@ import 'package:pica_comic/foundation/app.dart';
 import 'package:pica_comic/network/nhentai_network/nhentai_main_network.dart';
 import 'package:pica_comic/network/nhentai_network/tags.dart';
 import 'package:pica_comic/utils/tags_translation.dart';
+import 'package:pica_comic/utils/nhentai_filter_presets.dart';
 import 'package:pica_comic/utils/translations.dart';
 
 class NhentaiCategoryFilterDialog extends StatefulWidget {
   const NhentaiCategoryFilterDialog({
     required this.initialParam,
     required this.onConfirm,
+    this.currentSort = '',
     super.key,
   });
 
   final String initialParam;
-  final ValueChanged<String> onConfirm;
+
+  /// 确认时回传筛选 param 与排序 key（排序未改变时为 [currentSort] 或已载入组合的排序）。
+  final void Function(String param, String? sort) onConfirm;
+
+  /// 当前分类页使用的排序 key（如 ''、'&sort=popular-today'）。
+  final String currentSort;
 
   @override
   State<NhentaiCategoryFilterDialog> createState() =>
@@ -46,6 +53,8 @@ class _NhentaiCategoryFilterDialogState
   Timer? _remoteSearchDebounce;
   CancelToken? _remoteSearchCancelToken;
   int _remoteSearchVersion = 0;
+  List<NhentaiFilterPreset> _presets = const [];
+  String? _loadedSort;
 
   @override
   void initState() {
@@ -62,6 +71,7 @@ class _NhentaiCategoryFilterDialogState
     _pagesController = TextEditingController();
     _favoritesController = TextEditingController();
     _uploadedController = TextEditingController();
+    _presets = loadNhentaiFilterPresets();
   }
 
   @override
@@ -270,6 +280,135 @@ class _NhentaiCategoryFilterDialogState
     }
   }
 
+  void _loadPreset(NhentaiFilterPreset preset) {
+    final filter = NhentaiCategoryFilter.fromParam(preset.param);
+    setState(() {
+      _terms = List.of(filter.terms);
+      _pages = List.of(filter.pages);
+      _favorites = List.of(filter.favorites);
+      _uploadedDays = List.of(filter.uploadedDays);
+      _uploadedUnit = _uploadedDays.isEmpty
+          ? 'd'
+          : (_uploadedDays.first.suffix.isEmpty
+              ? 'd'
+              : _uploadedDays.first.suffix);
+      _loadedSort = preset.sort;
+      _searchController.clear();
+      _searchText = '';
+      _localSuggestions = const [];
+      _remoteSuggestions = const [];
+    });
+  }
+
+  Future<void> _saveCurrentAsPreset() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('保存为组合'.tl),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: '组合名称'.tl,
+            hintText: '例如：标签A + 标签B + 页数条件'.tl,
+          ),
+          onSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text('取消'.tl),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(nameController.text.trim()),
+            child: Text('保存'.tl),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (name == null || name.isEmpty) return;
+    if (!mounted) return;
+
+    final existingIndex = _presets.indexWhere((p) => p.name == name);
+    if (existingIndex >= 0) {
+      final overwrite = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('组合已存在'.tl),
+          content: Text('已存在名为「$name」的组合，是否用当前条件覆盖？'.tl),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('取消'.tl),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text('覆盖'.tl),
+            ),
+          ],
+        ),
+      );
+      if (overwrite != true || !mounted) return;
+    }
+
+    final param = NhentaiCategoryFilter(
+      terms: _terms,
+      pages: _pages,
+      favorites: _favorites,
+      uploadedDays: _uploadedDays,
+    ).toParam();
+    final sort = _loadedSort ?? widget.currentSort;
+    final List<NhentaiFilterPreset> next;
+    if (existingIndex >= 0) {
+      next = List.of(_presets);
+      next[existingIndex] =
+          next[existingIndex].copyWith(param: param, sort: sort);
+    } else {
+      next = [
+        ..._presets,
+        NhentaiFilterPreset(
+          id: newNhentaiFilterPresetId(),
+          name: name,
+          param: param,
+          sort: sort,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      ];
+    }
+    await saveNhentaiFilterPresets(next);
+    if (!mounted) return;
+    setState(() => _presets = next);
+  }
+
+  Future<void> _deletePreset(NhentaiFilterPreset preset) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('删除组合'.tl),
+        content: Text('确定删除组合「${preset.name}」？'.tl),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('取消'.tl),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('删除'.tl),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final next = _presets.where((p) => p.id != preset.id).toList();
+    await saveNhentaiFilterPresets(next);
+    if (!mounted) return;
+    setState(() => _presets = next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final suggestions = _mergeSuggestionTerms(
@@ -309,6 +448,41 @@ class _NhentaiCategoryFilterDialogState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                children: [
+                  Text(
+                    '我的组合'.tl,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const Spacer(),
+                  TextButton(
+                    key: const ValueKey('save-filter-preset-button'),
+                    onPressed: _saveCurrentAsPreset,
+                    child: Text('保存当前组合'.tl),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (_presets.isEmpty)
+                Text('暂无保存的组合：设置好条件后点击右上角「保存当前组合」'.tl)
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final preset in _presets)
+                      InputChip(
+                        label: Text(preset.name),
+                        onPressed: () => _loadPreset(preset),
+                        onDeleted: () => _deletePreset(preset),
+                        deleteButtonTooltipMessage: '删除组合'.tl,
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Text(
@@ -898,6 +1072,7 @@ class _NhentaiCategoryFilterDialogState
                         favorites: _favorites,
                         uploadedDays: _uploadedDays,
                       ).toParam(),
+                      _loadedSort ?? widget.currentSort,
                     );
                     Navigator.of(context).pop();
                   }
@@ -927,6 +1102,7 @@ class _NhentaiCategoryFilterDialogState
                       favorites: _favorites,
                       uploadedDays: _uploadedDays,
                     ).toParam(),
+                    _loadedSort ?? widget.currentSort,
                   );
                   Navigator.of(context).pop();
                 }

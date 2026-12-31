@@ -295,6 +295,48 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   _SettingsSearchEntry("默认搜索目标", 4, keywords: ["search"]),
   _SettingsSearchEntry("自动打开数字 ID", 4, keywords: ["search", "id", "数字"]),
   _SettingsSearchEntry("数字 ID 优先源", 4, keywords: ["search", "id", "数字", "优先"]),
+  _SettingsSearchEntry(
+    "桌面漫画块布局",
+    4,
+    keywords: ["poster", "grid", "海报", "漫画块", "布局", "列数"],
+    visible: () => App.isDesktop,
+  ),
+  _SettingsSearchEntry(
+    "每行固定列数",
+    4,
+    keywords: ["columns", "poster", "列数"],
+    visible: () => App.isDesktop,
+  ),
+  _SettingsSearchEntry(
+    "卡片间距",
+    4,
+    keywords: ["spacing", "gap", "间距"],
+    visible: () => App.isDesktop,
+  ),
+  _SettingsSearchEntry(
+    "标题字体大小",
+    4,
+    keywords: ["title", "font", "字号", "标题"],
+    visible: () => App.isDesktop,
+  ),
+  _SettingsSearchEntry(
+    "标题最多行数",
+    4,
+    keywords: ["title", "lines", "行数", "标题"],
+    visible: () => App.isDesktop,
+  ),
+  _SettingsSearchEntry(
+    "元信息字体大小",
+    4,
+    keywords: ["meta", "font", "字号"],
+    visible: () => App.isDesktop,
+  ),
+  _SettingsSearchEntry(
+    "标签显示数量",
+    4,
+    keywords: ["tags", "标签"],
+    visible: () => App.isDesktop,
+  ),
   _SettingsSearchEntry("自动语言筛选", 4, keywords: ["language"]),
   _SettingsSearchEntry(
     "语言筛选适用的源",
@@ -325,6 +367,12 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   _SettingsSearchEntry("翻页模式", 1, keywords: ["tap"]),
   _SettingsSearchEntry("页面动画", 1),
   _SettingsSearchEntry("阅读模式", 1, keywords: ["gallery", "continuous"]),
+  _SettingsSearchEntry(
+    "鼠标滚轮滚动倍率",
+    1,
+    keywords: ["wheel", "scroll", "mouse", "滚轮", "倍率"],
+    visible: () => App.isDesktop,
+  ),
   _SettingsSearchEntry(
     '自适应阅读模式',
     1,
@@ -486,6 +534,7 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   // --- 0: App / Appearance ---
   _SettingsSearchEntry("主题模式", 0, keywords: ["dark", "light"]),
   _SettingsSearchEntry("主题颜色", 0, keywords: ["accent", "color"]),
+  _SettingsSearchEntry("界面文字大小", 0, keywords: ["font", "text", "scale", "文字", "缩放", "字号"]),
   _SettingsSearchEntry(
     "预测性返回动画",
     0,

@@ -50,7 +50,7 @@ const List<SyncScopeGroup> syncScopeGroups = [
     description: '漫画列表、探索/分类/收藏页面、搜索与内容筛选、屏蔽词与标签',
     settingIndices: [
       1, 11, 23, 25, 44, 59, 62, 63, 66, 67, 68, 69, 72, 73, 74, 77, 83, 93, 94,
-      97, 115, 116
+      97, 115, 116, 118, 121
     ],
     appdataKeys: ['blockingKeywords', 'favoriteTags'],
   ),
@@ -70,7 +70,7 @@ const List<SyncScopeGroup> syncScopeGroups = [
     description: '翻页手势、阅读布局、阅读器显示、已保存评论与详情缓存',
     settingIndices: [
       0, 4, 7, 9, 14, 18, 28, 33, 36, 40, 41, 43, 49, 55, 57, 64, 70, 76, 92,
-      95, 98, 99, 102, 104
+      95, 98, 99, 102, 104, 120
     ],
     files: ['details_cache.db'],
     dirs: ['chapter_comments', 'comic_comments'],
@@ -91,8 +91,8 @@ const List<SyncScopeGroup> syncScopeGroups = [
   SyncScopeGroup(
     id: 'appearance',
     title: '外观',
-    description: '主题色、深色模式、纯黑背景、语言、Fluent UI、液态玻璃导航、高刷新率',
-    settingIndices: [27, 32, 38, 50, 81, 84, 91, 103],
+    description: '主题色、深色模式、纯黑背景、语言、Fluent UI、液态玻璃导航、高刷新率、全局界面文字大小',
+    settingIndices: [27, 32, 38, 50, 81, 84, 91, 103, 119],
   ),
   SyncScopeGroup(
     id: 'local_favorites',
@@ -215,7 +215,7 @@ List<int> uncoveredSyncSettingIndices() {
     covered.addAll(group.settingIndices);
   }
   return [
-    for (var i = 0; i < 118; i++)
+    for (var i = 0; i < 122; i++)
       if (!covered.contains(i) && !alwaysSyncSettingIndices.contains(i)) i
   ];
 }

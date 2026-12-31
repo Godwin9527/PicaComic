@@ -86,6 +86,28 @@ void main(List<String> args) {
   });
 }
 
+/// 全局界面文字缩放倍率（settings[119]，80%–150%，默认 100%）。
+double currentGlobalTextScaleFactor() {
+  if (appdata.settings.length <= 119) return 1.0;
+  final percent = int.tryParse(appdata.settings[119].trim()) ?? 100;
+  return percent.clamp(80, 150) / 100.0;
+}
+
+Widget _applyGlobalTextScale(BuildContext context, Widget child) {
+  final factor = currentGlobalTextScaleFactor();
+  if ((factor - 1.0).abs() < 0.001) {
+    return child;
+  }
+  final data = MediaQuery.maybeOf(context);
+  if (data == null) {
+    return child;
+  }
+  return MediaQuery(
+    data: data.copyWith(textScaler: TextScaler.linear(factor)),
+    child: child,
+  );
+}
+
 class _CustomScrollBehavior extends MaterialScrollBehavior {
   const _CustomScrollBehavior();
 
@@ -515,7 +537,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   child: WindowFrame(widget),
                 );
               }
-              return Theme(
+              final content = Theme(
                   data: ThemeData(
                     colorScheme: fluent.FluentTheme.of(context).brightness ==
                             fluent.Brightness.light
@@ -530,6 +552,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                         : Brightness.dark,
                   ),
                   child: _SystemUiProvider(widget));
+              return _applyGlobalTextScale(context, content);
             }
             throw ('widget is null');
           },
@@ -616,7 +639,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             if (enableLiquidGlassUi) {
               widget = _GlobalGlassShell(child: widget);
             }
-            return widget;
+            return _applyGlobalTextScale(context, widget);
           }
           throw ('widget is null');
         },

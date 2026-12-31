@@ -205,9 +205,20 @@ abstract class ComicTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var type = appdata.settings[44].split(',').first;
+    final desktopConfig = currentDesktopGridConfig();
+    final bool desktopPoster = App.isDesktop && desktopConfig.isPoster;
     Widget child;
     bool detailedMode;
-    if (type == "0" || type == "3") {
+    if (desktopPoster) {
+      detailedMode = false;
+      child = _buildPosterMode(context, desktopConfig);
+    } else if (App.isDesktop && desktopConfig.layout == 1) {
+      detailedMode = true;
+      child = _buildDetailedMode(context);
+    } else if (App.isDesktop && desktopConfig.layout == 2) {
+      detailedMode = false;
+      child = _buildBriefMode(context);
+    } else if (type == "0" || type == "3") {
       detailedMode = true;
       child = _buildDetailedMode(context);
     } else {
@@ -238,8 +249,10 @@ abstract class ComicTile extends StatelessWidget {
           child: child,
         ),
         Positioned(
-          left: detailedMode ? 16 : 6,
-          top: 8,
+          left: desktopPoster
+              ? desktopConfig.spacing + 8
+              : (detailedMode ? 16 : 6),
+          top: desktopPoster ? desktopConfig.spacing + 8 : 8,
           child: Container(
             height: 24,
             decoration: BoxDecoration(
@@ -420,6 +433,167 @@ abstract class ComicTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+  /// 桌面端海报网格卡片：上方大封面（2:3），下方固定高度的标题 / 元信息 /
+  /// 可选标签区，保证每张卡片同宽等高、网格整齐对齐。
+  Widget _buildPosterMode(BuildContext context, DesktopGridConfig config) {
+    final titleText = title.replaceAll("\n", "").trim();
+    final cardRadius = BorderRadius.circular(10);
+    final colorScheme = Theme.of(context).colorScheme;
+    // 海报卡片文字统一按 settings[119] 的全局文字倍率计算字号与预留高度，
+    // 并使用 noScaling 避免被 MediaQuery 二次缩放导致溢出。
+    final uiScale = currentUiTextScale();
+    final titleBlockHeight = config.titleBlockHeight * uiScale;
+    final metaLineHeight = config.metaLineHeight * uiScale;
+    final tagBlockHeight = config.tagBlockHeight * uiScale;
+    return Padding(
+      padding: EdgeInsets.only(left: config.spacing, top: config.spacing),
+      child: LayoutBuilder(builder: (context, constraints) {
+        final cardWidth = constraints.maxWidth;
+        final coverHeight = config.coverHeightForWidth(cardWidth);
+        Widget cover = Container(
+          width: cardWidth,
+          height: coverHeight,
+          decoration: BoxDecoration(
+            color: colorScheme.secondaryContainer,
+            borderRadius: cardRadius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.2),
+                blurRadius: 2,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              image,
+              if (badge != null)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      badge!,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize:
+                            (config.metaSize * uiScale).clamp(10.0, 20.0),
+                        color: colorScheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+        if (heroID != null) {
+          cover = Hero(tag: "cover$heroID", child: cover);
+        }
+
+        final metaParts = <String>[];
+        final author = subTitle.trim();
+        if (author.isNotEmpty) {
+          metaParts.add(author);
+        }
+        final desc = description.trim();
+        if (desc.isNotEmpty) {
+          metaParts.add(desc);
+        }
+        if (pages != null) {
+          metaParts.add("${pages}P");
+        }
+        final metaText = metaParts.join(" · ");
+
+        final tagList = <String>[
+          if (tags != null)
+            for (final tag in tags!)
+              if (tag.trim().isNotEmpty) tag.trim(),
+        ];
+        final tagText = config.tagCount > 0 && tagList.isNotEmpty
+            ? tagList.take(config.tagCount).map((e) => "#$e").join(" ")
+            : "";
+
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: cardRadius,
+            onTap: onTap_,
+            onLongPress: enableLongPressed ? onLongTap_ : null,
+            onSecondaryTapDown: onSecondaryTap_,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                cover,
+                SizedBox(height: config.coverToTextGap),
+                SizedBox(
+                  width: double.infinity,
+                  height: titleBlockHeight,
+                  child: Tooltip(
+                    message: titleText,
+                    waitDuration: const Duration(milliseconds: 600),
+                    child: Text(
+                      titleText,
+                      maxLines: config.titleLines,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: config.titleSize * uiScale,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: config.blockGap),
+                SizedBox(
+                  width: double.infinity,
+                  height: metaLineHeight,
+                  child: Text(
+                    metaText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      fontSize: config.metaSize * uiScale,
+                      height: 1.5,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (config.tagCount > 0) ...[
+                  SizedBox(height: config.blockGap),
+                  SizedBox(
+                    width: double.infinity,
+                    height: tagBlockHeight,
+                    child: Text(
+                      tagText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: config.metaSize * uiScale,
+                        height: 1.5,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      }),
     );
   }
 }
@@ -857,6 +1031,29 @@ class ComicTilePlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final desktopConfig = currentDesktopGridConfig();
+    if (App.isDesktop && desktopConfig.isPoster) {
+      return Padding(
+        padding:
+            EdgeInsets.only(left: desktopConfig.spacing, top: desktopConfig.spacing),
+        child: LayoutBuilder(builder: (context, constraints) {
+          final cardWidth = constraints.maxWidth;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: cardWidth,
+                height: desktopConfig.coverHeightForWidth(cardWidth),
+                decoration: BoxDecoration(
+                  color: context.colorScheme.secondaryContainer.withAlpha(140),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ],
+          );
+        }),
+      );
+    }
     var type = appdata.settings[44].split(',').first;
     Widget child;
     if (type == "0" || type == "3") {

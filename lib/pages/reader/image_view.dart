@@ -368,6 +368,15 @@ extension ImageExt on ComicReadingPage {
       body = buildType56();
     }
 
+    double wheelMultiplier() {
+      final raw =
+          appdata.getReaderSetting(logic.data.id, logic.data.sourceKey, 120);
+      final parsed = double.tryParse(raw.trim());
+      return (parsed == null || parsed <= 0)
+          ? 1.0
+          : parsed.clamp(0.2, 5.0).toDouble();
+    }
+
     void onPointerSignal(PointerSignalEvent pointerSignal) {
       logic.mouseScroll = pointerSignal.kind == PointerDeviceKind.mouse;
       if (pointerSignal is PointerScrollEvent && !logic.isCtrlPressed) {
@@ -394,7 +403,8 @@ extension ImageExt on ComicReadingPage {
                 position: logic.photoViewController.position -
                     Offset(0, pointerSignal.scrollDelta.dy));
           } else if (!App.isMacOS) {
-            logic.scrollController.smoothTo(pointerSignal.scrollDelta.dy);
+            logic.scrollController
+                .smoothTo(pointerSignal.scrollDelta.dy * wheelMultiplier());
           }
         }
       }
@@ -416,7 +426,8 @@ extension ImageExt on ComicReadingPage {
                 logic.jumpToLastChapter(jumpToLast: true);
                 return;
               }
-              logic.scrollController.smoothTo(0 - event.panDelta.dy * 1.2);
+              logic.scrollController
+                  .smoothTo(0 - event.panDelta.dy * 1.2 * wheelMultiplier());
             }
           }
         },

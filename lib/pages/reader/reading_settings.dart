@@ -284,6 +284,57 @@ class _ReadingSettingsState extends State<ReadingSettings> {
             ),
           ),
         ),
+        // 鼠标滚轮滚动倍率（仅桌面端、「从上至下(连续)」模式显示）
+        if (App.isDesktop &&
+            appdata.getReaderSetting(
+                  isEnabledSpecificSettings ? comicId : null,
+                  isEnabledSpecificSettings ? sourceKey : null,
+                  9,
+                ) ==
+                "4")
+          SliverToBoxAdapter(
+            child: StatefulBuilder(builder: (context, setSliderState) {
+              String? settingId() =>
+                  isEnabledSpecificSettings ? comicId : null;
+              String? settingSource() =>
+                  isEnabledSpecificSettings ? sourceKey : null;
+
+              double readMultiplier() {
+                final raw = appdata.getReaderSetting(
+                  settingId(),
+                  settingSource(),
+                  120,
+                );
+                final v = double.tryParse(raw.trim());
+                return (v == null || v <= 0)
+                    ? 1.0
+                    : v.clamp(0.2, 5.0).toDouble();
+              }
+
+              final value = readMultiplier();
+              return ListTile(
+                leading: const Icon(Icons.mouse),
+                title: Text("鼠标滚轮滚动倍率".tl),
+                subtitle: Slider(
+                  value: value,
+                  min: 0.2,
+                  max: 5.0,
+                  divisions: 48,
+                  onChanged: (v) {
+                    appdata.setReaderSetting(
+                      settingId(),
+                      settingSource(),
+                      120,
+                      v.clamp(0.2, 5.0).toStringAsFixed(1),
+                    );
+                    setSliderState(() {});
+                  },
+                  onChangeEnd: (_) => appdata.updateSettings(),
+                ),
+                trailing: Text("${value.toStringAsFixed(1)}×"),
+              );
+            }),
+          ),
         // 首页显示单张图片（双页模式）
         if (appdata.getReaderSetting(
                   isEnabledSpecificSettings ? comicId : null,

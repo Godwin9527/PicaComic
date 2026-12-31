@@ -74,6 +74,22 @@ class SliverGridDelegateWithFixedHeight extends SliverGridDelegate{
 
 }
 
+/// 全局界面文字缩放倍率（settings[119]，80%–150%，默认 100%）。
+double currentUiTextScale() {
+  if (appdata.settings.length <= 119) return 1.0;
+  final percent = int.tryParse(appdata.settings[119].trim()) ?? 100;
+  return percent.clamp(80, 150) / 100.0;
+}
+
+/// 读取当前桌面端漫画块配置（settings[118]）。
+DesktopGridConfig currentDesktopGridConfig() {
+  return DesktopGridConfig.parse(
+    appdata.settings.length > DesktopGridConfig.settingIndex
+        ? appdata.settings[DesktopGridConfig.settingIndex]
+        : null,
+  );
+}
+
 class SliverGridDelegateWithComics extends SliverGridDelegate{
   SliverGridDelegateWithComics([this.useBriefMode = false, this.scale]);
 
@@ -83,6 +99,17 @@ class SliverGridDelegateWithComics extends SliverGridDelegate{
 
   @override
   SliverGridLayout getLayout(SliverConstraints constraints) {
+    if (!useBriefMode && App.isDesktop) {
+      final cfg = currentDesktopGridConfig();
+      switch (cfg.layout) {
+        case 0:
+          return getPosterModeLayout(constraints, cfg);
+        case 1:
+          return getDetailedModeLayout(constraints, 1.0);
+        default:
+          return getBriefModeLayout(constraints, 1.0);
+      }
+    }
     var setting = appdata.settings[44].split(',');
     if(setting.length == 1){
       setting.add("1.0");
@@ -92,6 +119,29 @@ class SliverGridDelegateWithComics extends SliverGridDelegate{
     } else {
       return getDetailedModeLayout(constraints, double.parse(scale ?? setting[1]));
     }
+  }
+
+  /// 桌面端海报网格：固定列数、卡片均分整行、等高对齐。
+  ///
+  /// 每个格子的宽高为「卡片尺寸 + 间距」，卡片自身在 tile 内通过
+  /// `Padding(left: spacing, top: spacing)` 占据剩余区域，因此最左/最上、
+  /// 右侧/行间都会留出 [DesktopGridConfig.spacing] 的间隔。
+  SliverGridLayout getPosterModeLayout(
+      SliverConstraints constraints, DesktopGridConfig cfg) {
+    final width = constraints.crossAxisExtent;
+    final cardWidth = cfg.cardWidthFor(width);
+    final cellWidth = cardWidth + cfg.spacing;
+    final cellHeight = cfg.coverHeightForWidth(cardWidth) +
+        cfg.textBlockHeightForScale(currentUiTextScale()) +
+        cfg.spacing;
+    return SliverGridRegularTileLayout(
+      crossAxisCount: cfg.columns,
+      mainAxisStride: cellHeight,
+      crossAxisStride: cellWidth,
+      childMainAxisExtent: cellHeight,
+      childCrossAxisExtent: cellWidth,
+      reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
+    );
   }
 
   SliverGridLayout getDetailedModeLayout(SliverConstraints constraints, double scale){

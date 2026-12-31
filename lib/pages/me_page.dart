@@ -14,6 +14,7 @@ import 'package:pica_comic/foundation/app.dart';
 import 'package:pica_comic/base.dart';
 import 'history_page.dart';
 import 'package:pica_comic/utils/translations.dart';
+import 'package:pica_comic/utils/desktop_grid.dart';
 import 'package:pica_comic/utils/data_sync.dart';
 import 'image_favorites.dart';
 import 'local_add_comic.dart';
@@ -887,8 +888,25 @@ class _TranslatedComicsState extends State<_TranslatedComics> {
     var setting = appdata.settings[44].split(',');
     var scale = double.tryParse(setting.length > 1 ? setting[1] : '1') ?? 1;
     var detailed = setting.first == '0' || setting.first == '3';
-    var tileWidth = detailed ? 420 * scale : 112 * scale;
-    var tileHeight = detailed ? 164 * scale : tileWidth / 0.72;
+    final desktopCfg = DesktopGridConfig.parse(
+      appdata.settings.length > DesktopGridConfig.settingIndex
+          ? appdata.settings[DesktopGridConfig.settingIndex]
+          : null,
+    );
+    double tileWidth;
+    double tileHeight;
+    if (App.isDesktop && desktopCfg.isPoster) {
+      const cardWidth = 132.0;
+      tileWidth = cardWidth + desktopCfg.spacing;
+      tileHeight = desktopCfg.cardHeightForWidth(
+            cardWidth,
+            textScale: currentUiTextScale(),
+          ) +
+          desktopCfg.spacing;
+    } else {
+      tileWidth = detailed ? 420 * scale : 112 * scale;
+      tileHeight = detailed ? 164 * scale : tileWidth / 0.72;
+    }
     return _MePageCard(
       icon: const Icon(Icons.translate_rounded),
       title: '翻译库'.tl,

@@ -215,6 +215,9 @@ class _HitomiSearchGridDelegate extends SliverGridDelegate {
 
   @override
   SliverGridLayout getLayout(SliverConstraints constraints) {
+    if (App.isDesktop) {
+      return SliverGridDelegateWithComics().getLayout(constraints);
+    }
     var setting = appdata.settings[44].split(',');
     var scale = 1.0;
     if (setting.length > 1) {
