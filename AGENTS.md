@@ -62,11 +62,16 @@ flutter build apk --release
 
 - `76d5033d`：5.1.13+46218，滚轮倍率拆分为两个独立设置并修复阅读器失效：①「阅读器滚轮滚动倍率」`settings[120]` 仅作用于阅读器「从上至下(连续)」模式（支持漫画特定设置），修复失效原因：内层 `ScrollablePositionedList` 经 `PointerSignalResolver` 用原始 delta 覆盖外层 `smoothTo` 动画，改为外层记录滚动前位置后在微任务中按 `直实值 × 倍率` 修正（`image_view.dart`，`jumpTo` 补偿）；阅读设置标题改名「阅读器滚轮滚动倍率」。② 新增「界面滚轮滚动倍率」`settings[122]`（0.2×–5.0× 步进 0.1 默认 1.0×，仅桌面，设置→外观滑块 `_buildInterfaceWheelMultiplierTile()`），`lib/utils/wheel_scroll.dart` 的 `GlobalWheelScrollMultiplier` 挂在 `main.dart` builder（`App.isDesktop` 时包裹 MaterialApp/FluentApp），监听滚轮事件与 `ScrollUpdateNotification`，在微任务中按 `原始位移 × 倍率` 修正 `ScrollPosition`（跳过 Ctrl 缩放、非鼠标滚轮、横向滚动与 `ReaderWheelArea` 标记的阅读器区域）；阅读器 `buildComicView` 的 body 包 `ReaderWheelArea` 防两套倍率叠加。同步更新 `base.dart`（新增 122）、`sync_scope.dart`（122→外观，校验上限 123）、`settings_search.dart`（新增「界面滚轮滚动倍率」、阅读项改名）。备份 `D:/A-01-save/03-AI备份/PicaComic/20270101_0055_v5.1.12_滚轮倍率拆分与全局界面倍率前/`。本地 Windows `PicaComic-Windows/` 与 Android `PicaComic-Android-5.1.13/`（三签 APK，通用 versionCode 46218）已同步构建产物；用户已手动在网页 Actions 页重新启用工作流，tag `v5.1.13` 触发 Actions `53004910681` 四 job（version/windows/android/release）全绿并自动发布 Release `v5.1.13`（3 签 APK + `PicaComic-5.1.13-windows.zip`，4 资产可下载，`/releases/latest` = v5.1.13）。
 
+- `af48d548`：5.1.14+46219 → 5.1.15+46220（同一提交合并两项改动，Windows 先测通过后一并发布）：
+  - 5.1.14：NH「我的组合」从分类结果页移到 NH 分类总览页顶端（`lib/pages/category_page.dart` 的 `_NhPresetSection`，点击直接打开 `CategoryComicsPage(initialSort: preset.sort, displayTitle: preset.name)`；`lib/pages/category_comics_page.dart` 新增 `initialSort` 并在 `findData` 初始化排序后套用、移除原顶部组合栏；`lib/utils/nhentai_filter_presets.dart` 新增 `nhentaiFilterPresetsRevision` ValueNotifier，保存/删除后自增以即时刷新总览页）。
+  - 5.1.15：① 修复 NH 组合结果页等列表界面滚轮倍率无效：`lib/components/scroll.dart` 的 `SmoothScrollProvider` 自己处理指针滚轮（`Listener.onPointerSignal` + `animateTo`）绕过全局包装器，现把位移乘 `currentInterfaceWheelMultiplier()`（仅桌面，`components.dart` 引入 `wheel_scroll.dart`）；② 海报卡片标签转中文：`lib/components/comic_tile.dart` 海报模式新增 `_posterTagText`（带 namespace 按命名空间、否则按标签表，幂等），`lib/foundation/comic_source/built_in/nhentai.dart` 的 `_NhentaiComicTile.description` 把 English/日本語 译为中文；③ 连续模式自动翻页改平滑滚动：新增 `settings[123]`「自动翻页滚动速度」（10–400 px/s 步进 10 默认 60，支持漫画特定设置），`lib/pages/reader/reading_logic.dart` 新增 `autoScrollSpeed`/`_autoScrollContinuously()`（16ms 循环 `jumpTo`，打开工具栏/设置面板或放大时暂停，章末 `jumpToNextChapter` 等加载后从章首继续，最后一章末自动停止），`lib/pages/reader/reading_settings.dart` 连续模式显示速度滑块（非连续才显示原「自动翻页时间间隔」），全局 `lib/pages/settings/reading_settings.dart` 新增同项，`lib/pages/reader/tool_bar.dart` 连续模式开启自动翻页时收起工具栏，`lib/pages/reader/image_view.dart` 自动翻页时不更新 `TapController.lastScrollTime` 保证单击可呼出工具栏暂停；`lib/utils/sync_scope.dart` 阅读加 123、`uncoveredSyncSettingIndices` 上限 124；`settings_search.dart` 新增「自动翻页滚动速度」。
+  - 备份 `D:/A-01-save/03-AI备份/PicaComic/20270101_0123_v5.1.13_NH组合移至分类总览页前/`、`D:/A-01-save/03-AI备份/PicaComic/20270101_0130_v5.1.14_滚轮倍率与标签翻译修复前/`。
+
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.13+46218。
-- 本地 Android：`PicaComic-Android-5.1.13/`（versionCode 46218 / versionName 5.1.13，三签 APK 齐全）。
-- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.13（64 个文件与构建产物一致）。
+- 当前版本 5.1.15+46220。
+- 本地 Android：`PicaComic-Android-5.1.13/`（versionCode 46218；5.1.14/5.1.15 未本地构建 Android，由 Actions 构建发布）。
+- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.15（64 个核心文件与构建产物一致）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -84,7 +89,7 @@ flutter build apk --release
 
 ## 待办
 - GitHub Actions 已于 2026-12-31 由用户在网页 Actions 页手动重新启用（fork 用量规模触发自动停用仍可能复发：复发时页面点重新启用，或本地构建后 `gh release create` 手动发版）。
-- 桌面端验证 5.1.13：设置→外观「界面滚轮滚动倍率」调到 0.2×/5.0× 后在收藏夹/发现/设置页等滚动速度变化；阅读器从上至下连续模式「阅读器滚轮滚动倍率」单独特效（含漫画特定设置）且两设置互不影响；Ctrl+滚轮缩放、拖动、横向翻页不受影响。
+- 手机端安装 `v5.1.15` APK（GitHub Release）：验证 NH 分类总览页顶部「我的组合」直接进入筛选结果页、海报卡片标签中文、连续模式自动翻页平滑滚动。
 - Windows 应用运行时会锁住 `PicaComic-Windows/` 内 exe/dll：本地构建同步前需先关闭正在运行的 `pica_comic.exe`（本次同步曾因此 `PermissionError: [WinError 32]`，构建产物在 `build/windows/x64/runner/Release` 可直接补拷）。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
@@ -154,3 +159,10 @@ flutter build apk --release
     - `lib/pages/reader/image_view.dart`：连续模式滚轮改为微任务 `jumpTo(clamp(before + raw * wheelMultiplier()))` 补偿（原 `smoothTo` 会被内层 `ScrollablePositionedList` 的 `PointerSignalResolver` 滚动覆盖）；`buildComicView` 的 body 包 `ReaderWheelArea`。
     - `lib/base.dart` 新增 `settings[122]`；`sync_scope.dart`：122 归「外观」，`uncoveredSyncSettingIndices` 上限 123；`settings_search.dart`：阅读项改名「阅读器滚轮滚动倍率」、外观新增「界面滚轮滚动倍率」；`reading_settings.dart` 标题改名；`settings_page.dart` 新增 `_buildInterfaceWheelMultiplierTile()`（外观，仅桌面）。
     - 合并注意：上游若重写阅读器手势或滚动逻辑，保留「滚轮事件由阅读器接管并乘 `settings[120]`」与 `ReaderWheelArea` 包裹；`settings[120]`（阅读器）与 `settings[122]`（界面）不得混用。
+
+12. **NH 组合移至分类总览页 / SmoothScroll 界面倍率 / 海报标签中文 / 连续模式自动翻页（5.1.14 + 5.1.15 新增）**
+    - `lib/pages/category_page.dart`：`_NhPresetSection`（NH 分类总览页顶端「我的组合」，点击直接开 `CategoryComicsPage(initialSort: preset.sort)`，重命名/删除）；`category_comics_page.dart`：`initialSort` 参数 + 移除原顶部组合栏；`nhentai_filter_presets.dart`：`nhentaiFilterPresetsRevision` 通知刷新。
+    - `lib/components/scroll.dart`：`SmoothScrollProvider` 滚轮位移乘 `currentInterfaceWheelMultiplier()`（仅桌面）；`components.dart` 引入 `wheel_scroll.dart`。
+    - `lib/components/comic_tile.dart`：`_posterTagText`（海报标签中文翻译，幂等）；`nhentai.dart`：`_NhentaiComicTile.description` 语言中文化。
+    - `lib/pages/reader/reading_logic.dart`：`autoScrollSpeed`（`settings[123]`，10–400 px/s 默认 60）、`_autoScrollContinuously()`；`reading_settings.dart`（阅读中/全局）连续模式「自动翻页滚动速度」滑块；`tool_bar.dart` 连续模式开启自动翻页时收起工具栏；`image_view.dart` 自动翻页时不更新 `lastScrollTime`；`base.dart` 新增 `settings[123]`；`sync_scope.dart` 123 归「阅读」、上限 124；`settings_search.dart` 新增条目。
+    - 合并注意：上游若改 `SmoothCustomScrollView`/`SmoothScrollProvider` 滚轮处理或阅读器自动翻页逻辑，保留倍率与 `_autoScrollContinuously` 平滑滚动；NH 总览页组合栏依赖 `nhentaiFilterPresetsRevision` 刷新。
