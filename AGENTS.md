@@ -74,6 +74,7 @@ flutter build apk --release
   `lib/components/message.dart`：Toast 文本加最大宽度约束（屏宽−64）与 6 行省略，容纳多行错误；
   各页 `showToast(message: e.toString())` 统一改 `describeError(e, detailed: false)`，`error = e.toString()`、`Text(error.toString())`、`download.dart` 返回值同理；`"Unknown Error"/"Network Error"/"Error"` 英文兜底改中文；
   备份 `D:/A-01-save/03-AI备份/PicaComic/20270101_0152_v5.1.15_中文详细报错前/`；本地 Windows 已同步 5.1.16。
+  - 文档提交 `ff0ce325`；tag `v5.1.16` 触发 Actions `53012301284` 四 job（version/windows/android/release）全绿并自动发布 Release `v5.1.16`（3 签 APK 66/71/163MB + `PicaComic-5.1.16-windows.zip` 32MB，4 资产 uploaded，`/releases/latest` = v5.1.16）。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
