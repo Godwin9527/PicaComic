@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/widgets/overlays/glass_menu.dart';
 import 'package:liquid_glass_widgets/widgets/overlays/glass_menu_item.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:pica_comic/utils/error_message.dart';
 import 'package:pica_comic/base.dart';
 import 'package:pica_comic/foundation/comic_source/comic_source.dart';
 import 'package:pica_comic/foundation/comic_details_cache.dart';
@@ -866,7 +867,7 @@ class _CommentsPageState extends State<_CommentsPage> {
     var res = await widget.source.commentsLoader!(
         widget.data.comicId, widget.data.subId, _page + 1, widget.replyId);
     if (res.error) {
-      showToast(message: res.errorMessage ?? "Unknown Error");
+      showToast(message: res.errorMessage ?? "未知错误（没有返回具体原因）");
     } else {
       setState(() {
         _comments!.addAll(res.data);
@@ -1043,7 +1044,7 @@ class _CommentsPageState extends State<_CommentsPage> {
                               maxPage = null;
                             });
                           } else {
-                            showToast(message: b.errorMessage ?? "Error");
+                            showToast(message: b.errorMessage ?? "操作失败（没有返回具体原因）");
                             setState(() {
                               sending = false;
                             });
@@ -1122,7 +1123,7 @@ class _CommentVoteActionsState extends State<_CommentVoteActions> {
       widget.comment.voteStatus = voteStatus;
       widget.comment.score = res.data ?? widget.comment.score;
     } else {
-      context.showMessage(message: res.errorMessage ?? "Error");
+      context.showMessage(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
     }
     setState(() {
       isVotingUp = false;
@@ -1386,7 +1387,7 @@ abstract class BaseComicPage<T extends Object> extends StatelessWidget {
           LogManager.addLog(
               LogLevel.error, "OneClickFavorite", "点赞失败: $e\n$s");
           items.add(OneClickFavoriteItem(
-              "点赞", OneClickFavoriteState.failed, e.toString()));
+              "点赞", OneClickFavoriteState.failed, describeError(e)));
         }
       }
 
@@ -1419,7 +1420,7 @@ abstract class BaseComicPage<T extends Object> extends StatelessWidget {
           LogManager.addLog(
               LogLevel.error, "OneClickFavorite", "平台收藏失败: $e\n$s");
           items.add(OneClickFavoriteItem(
-              "平台收藏", OneClickFavoriteState.failed, e.toString()));
+              "平台收藏", OneClickFavoriteState.failed, describeError(e)));
         }
       }
 
@@ -1443,7 +1444,7 @@ abstract class BaseComicPage<T extends Object> extends StatelessWidget {
         LogManager.addLog(
             LogLevel.error, "OneClickFavorite", "本地收藏失败: $e\n$s");
         items.add(OneClickFavoriteItem(
-            "本地收藏", OneClickFavoriteState.failed, e.toString()));
+            "本地收藏", OneClickFavoriteState.failed, describeError(e)));
       }
 
       if (platformFavorited || localFavorited) {
@@ -3459,7 +3460,7 @@ class _FavoriteComicWidgetState extends State<FavoriteComicWidget> {
         !loadedData) {
       widget.foldersLoader!.call().then((res) {
         if (res.error) {
-          showToast(message: res.errorMessage ?? "Error");
+          showToast(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
         } else {
           setState(() {
             loadedData = true;
@@ -3754,15 +3755,33 @@ Future<void> showOneClickFavoriteResultDialog(
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        '${item.label}：${item.message}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: item.state == OneClickFavoriteState.failed
-                              ? colorScheme.error
-                              : null,
-                        ),
-                      ),
+                      child: item.state == OneClickFavoriteState.failed
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.label,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.error,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  item.message,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    height: 1.45,
+                                    color: colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Text(
+                              '${item.label}：${item.message}',
+                              style: const TextStyle(fontSize: 14),
+                            ),
                     ),
                   ],
                 ),

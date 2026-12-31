@@ -289,7 +289,7 @@ class ComicSource {
     final List accountData = data["account"];
     var res = await account!.login!(accountData[0], accountData[1]);
     if (res.error) {
-      Log.error("Failed to re-login", res.errorMessage ?? "Error");
+      Log.error("Failed to re-login", res.errorMessage ?? "操作失败（没有返回具体原因）");
     }
     return !res.error;
   }

@@ -47,6 +47,8 @@ import '../bean/dialog/dialog_helper.dart';
 import '../foundation/ui_mode.dart';
 import '../pages/favorites/network_to_local.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 part 'animated_image.dart';
 part 'appbar.dart';
 part 'avatar.dart';

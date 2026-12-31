@@ -202,7 +202,7 @@ extension ToolBar on ComicReadingPage {
                               }
                             }
                           } catch (e) {
-                            showToast(message: e.toString());
+                            showToast(message: describeError(e, detailed: false));
                           }
                         },
                       ),

@@ -22,6 +22,8 @@ import 'reader/comic_reading_page.dart';
 import 'comic_page.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 
+import 'package:pica_comic/utils/error_message.dart';
+
 const int _imageFavoritesPageSize = 10;
 
 String _resolveImageFavoriteSourceKey(ImageFavorite image) {
@@ -875,7 +877,7 @@ class _ImageFavoritesComicTileState extends State<_ImageFavoritesComicTile> {
                                         image: _ImageProvider(image),
                                         errorBuilder: (context, error, stack) =>
                                             Center(
-                                                child: Text(error.toString(),
+                                                child: Text(describeError(error),
                                                     textAlign: TextAlign.center,
                                                     maxLines: 3)),
                                         fit: BoxFit.cover,
@@ -1106,7 +1108,7 @@ class _ImageFavoritesComicTileState extends State<_ImageFavoritesComicTile> {
                                   image: _ImageProvider(image),
                                   errorBuilder: (context, error, stack) =>
                                       Center(
-                                          child: Text(error.toString(),
+                                          child: Text(describeError(error),
                                               textAlign: TextAlign.center,
                                               maxLines: 3)),
                                   fit: BoxFit.cover,
@@ -1293,7 +1295,7 @@ class _ImageFavoritesComicTileState extends State<_ImageFavoritesComicTile> {
                 ep > 0 ? ep : 1,
               ));
         } catch (e) {
-          if (!cancelled) showToast(message: e.toString());
+          if (!cancelled) showToast(message: describeError(e, detailed: false));
         } finally {
           if (!cancelled) dialog.close();
         }
@@ -1355,7 +1357,7 @@ class FavoriteImageTile extends StatelessWidget {
                     Image(
                       image: _ImageProvider(image),
                       errorBuilder: (context, error, stack) => Center(
-                          child: Text(error.toString(),
+                          child: Text(describeError(error),
                               textAlign: TextAlign.center, maxLines: 3)),
                       fit: BoxFit.cover, // 保持图片比例
                       width: 120,
@@ -1470,7 +1472,7 @@ class FavoriteImageTile extends StatelessWidget {
                 ep > 0 ? ep : 1,
               ));
         } catch (e) {
-          if (!cancelled) showToast(message: e.toString());
+          if (!cancelled) showToast(message: describeError(e, detailed: false));
         } finally {
           if (!cancelled) dialog.close();
         }

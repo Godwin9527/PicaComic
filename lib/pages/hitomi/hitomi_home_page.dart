@@ -38,7 +38,7 @@ class HitomiHomePageLogic extends StateController {
       if(parseRes) {
         update();
       } else {
-        showToast(message: message ?? "Error");
+        showToast(message: message ?? "操作失败（没有返回具体原因）");
       }
     }
   }

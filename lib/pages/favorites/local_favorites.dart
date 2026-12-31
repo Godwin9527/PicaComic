@@ -19,6 +19,8 @@ import 'dart:io';
 import '../../foundation/app.dart';
 import '../../utils/io_tools.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 Widget _buildFavoritesDialogField({
   required Widget child,
   double? width,
@@ -71,7 +73,7 @@ extension LocalFavoritesExt on FavoriteItem {
     } catch (e) {
       log("Failed to add a download.\n Missing comic source config file.",
           "Download", LogLevel.error);
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       return false;
     }
   }
@@ -87,7 +89,7 @@ extension LocalFavoritesExt on FavoriteItem {
       author = res.data.subTitle ?? '';
       coverPath = res.data.cover;
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       return false;
     }
     LocalFavoritesManager().updateInfo(folder, this);
@@ -203,7 +205,7 @@ class CreateFolderDialog extends StatelessWidget {
                   LocalFavoritesManager().createFolder(controller.text);
                   App.globalBack();
                 } catch (e) {
-                  showToast(message: e.toString());
+                  showToast(message: describeError(e, detailed: false));
                 }
               },
               decoration: InputDecoration(
@@ -265,7 +267,7 @@ class CreateFolderDialog extends StatelessWidget {
                       LocalFavoritesManager().createFolder(controller.text);
                       App.globalBack();
                     } catch (e) {
-                      showToast(message: e.toString());
+                      showToast(message: describeError(e, detailed: false));
                     }
                   },
                   child: Text("提交".tl)),
@@ -301,7 +303,7 @@ class RenameFolderDialog extends StatelessWidget {
                   LocalFavoritesManager().rename(before, controller.text);
                   context.pop();
                 } catch (e) {
-                  showToast(message: e.toString());
+                  showToast(message: describeError(e, detailed: false));
                 }
               },
               decoration: InputDecoration(
@@ -327,7 +329,7 @@ class RenameFolderDialog extends StatelessWidget {
                     LocalFavoritesManager().rename(before, controller.text);
                     context.pop();
                   } catch (e) {
-                    showToast(message: e.toString());
+                    showToast(message: describeError(e, detailed: false));
                   }
                 },
               ),
@@ -433,7 +435,7 @@ class LocalFavoriteTile extends ComicTile {
       context.to(() => ComicPage(
           sourceKey: source.key, id: comic.target, cover: comic.coverPath));
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     }
   }
 
@@ -652,7 +654,7 @@ class LocalFavoriteTile extends ComicTile {
         throw "漫画源不支持阅读".tl;
       }
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       return;
     }
     bool cancel = false;
@@ -679,7 +681,7 @@ class LocalFavoriteTile extends ComicTile {
             history?.ep ?? 1,
           ));
     } catch (e) {
-      if (!cancel) showToast(message: e.toString());
+      if (!cancel) showToast(message: describeError(e, detailed: false));
     } finally {
       if (!cancel) controller.close();
     }
@@ -1038,7 +1040,7 @@ Future<void> checkFolder(String name) async {
       sources[comic.type] = source;
     }
   } catch (e) {
-    showToast(message: e.toString());
+    showToast(message: describeError(e, detailed: false));
     return;
   }
   int unavailableNum = 0;

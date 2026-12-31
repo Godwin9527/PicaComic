@@ -167,7 +167,7 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
     );
     if (res.error) {
       if (mounted) {
-        context.showMessage(message: res.errorMessage ?? "Unknown Error");
+        context.showMessage(message: res.errorMessage ?? "未知错误（没有返回具体原因）");
         setState(() {
           _isUpdating = false;
         });
@@ -197,7 +197,7 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
       widget.replyComment?.id,
     );
     if (res.error) {
-      context.showMessage(message: res.errorMessage ?? "Unknown Error");
+      context.showMessage(message: res.errorMessage ?? "未知错误（没有返回具体原因）");
     } else {
       var filteredComments = res.data.where((c) => !_shouldBlockComment(c)).toList();
       setState(() {
@@ -441,7 +441,7 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
                       maxPage = null;
                     });
                   } else {
-                    context.showMessage(message: b.errorMessage ?? "Error");
+                    context.showMessage(message: b.errorMessage ?? "操作失败（没有返回具体原因）");
                     setState(() {
                       sending = false;
                     });
@@ -629,7 +629,7 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
             isLiked = !isLiked;
             likes += isLiked ? 1 : -1;
           } else {
-            context.showMessage(message: res.errorMessage ?? "Error");
+            context.showMessage(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
           }
           setState(() {
             isLiking = false;
@@ -694,7 +694,7 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
       widget.comment.voteStatus = voteStatus;
       widget.comment.score = res.data ?? widget.comment.score;
     } else {
-      context.showMessage(message: res.errorMessage ?? "Error");
+      context.showMessage(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
     }
     setState(() {
       isVotingUp = false;
@@ -1109,7 +1109,7 @@ class _EmbeddedChapterCommentsPageState
     );
     if (res.error) {
       if (mounted) {
-        context.showMessage(message: res.errorMessage ?? "Unknown Error");
+        context.showMessage(message: res.errorMessage ?? "未知错误（没有返回具体原因）");
       }
     } else if (mounted) {
       var filteredComments =
@@ -1309,7 +1309,7 @@ class _EmbeddedChapterCommentsPageState
                     });
                   } else {
                     if (mounted) {
-                      context.showMessage(message: b.errorMessage ?? "Error");
+                      context.showMessage(message: b.errorMessage ?? "操作失败（没有返回具体原因）");
                     }
                     setState(() {
                       sending = false;

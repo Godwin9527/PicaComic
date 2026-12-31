@@ -59,6 +59,6 @@ Future<Res<List<int>>> fetchComicData(String url, int start, {int? maxLength, in
   }
   catch(e, s){
     LogManager.addLog(LogLevel.error, "Network", "$e\n$s");
-    return Res(null, errorMessage: e.toString()=="null" ? "Unknown Error" : e.toString());
+    return Res(null, errorMessage: e.toString()=="null" ? "未知错误（没有返回具体原因）" : e.toString());
   }
 }

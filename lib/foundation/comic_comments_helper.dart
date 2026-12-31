@@ -9,6 +9,8 @@ import 'package:pica_comic/network/jm_network/jm_download.dart';
 import 'package:pica_comic/network/eh_network/eh_download_model.dart';
 import 'package:pica_comic/network/custom_download_model.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 /// 漫画评论获取
 ///
 /// 根据已下载漫画的类型, 调用对应漫画源的网络接口获取评论,
@@ -80,7 +82,7 @@ class ComicCommentsHelper {
       return await _fetchCustom(
           source, id, item is CustomDownloadedItem ? item.subId : null);
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       return null;
     }
   }

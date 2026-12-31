@@ -335,7 +335,7 @@ class ImageManager {
         Future<(String, String, String?)> getImageFromHtml() async {
           var res = await EhNetwork().request(readerLink);
           if (res.error) {
-            throw res.errorMessage ?? "error";
+            throw res.errorMessage ?? "操作失败（没有返回具体原因）";
           } else {
             var document = parse(res.data);
             var image =

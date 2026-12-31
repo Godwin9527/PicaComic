@@ -13,6 +13,8 @@ import 'package:pica_comic/network/res.dart';
 import 'package:pica_comic/utils/translations.dart';
 import 'package:pica_comic/pages/favorites/network_to_local.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 typedef GetFavoriteFunc<T extends Object> = Future<Res<List<T>>> Function(
     int page);
 
@@ -71,7 +73,7 @@ Future<List<T>> getFavorites<T extends Object>(BuildContext context,
                           print(snapshot.error);
                           print(snapshot.stackTrace);
                         }
-                        showToast(message: snapshot.error.toString());
+                        showToast(message: describeError(snapshot.error, detailed: false));
                       });
                     }
                     if (snapshot.hasData &&

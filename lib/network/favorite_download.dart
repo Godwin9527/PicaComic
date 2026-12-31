@@ -8,6 +8,8 @@ import 'package:pica_comic/network/download.dart';
 import 'package:pica_comic/network/download_model.dart';
 import 'package:pica_comic/components/components.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 class FavoriteDownloading extends DownloadingItem{
   FavoriteDownloading(this.comic, super.whenFinish, super.onError,
       super.updateInfo, super.id, {super.type = DownloadType.favorite});
@@ -32,7 +34,7 @@ class FavoriteDownloading extends DownloadingItem{
     }
     catch(e, s) {
       Log.error("Download", "$e$s");
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       onError?.call();
       return;
     }

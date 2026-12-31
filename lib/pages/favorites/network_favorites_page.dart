@@ -44,7 +44,7 @@ Future<bool> _deleteComic(
                     setState(() {
                       loading = false;
                     });
-                    showToast(message: res.errorMessage ?? "Error");
+                    showToast(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
                   }
                 }
               },
@@ -139,7 +139,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
       final comic = selected;
       context.to(() => ComicPage(sourceKey: source.key, id: comic.id));
     } catch (e) {
-      if (!cancelled && mounted) showToast(message: e.toString());
+      if (!cancelled && mounted) showToast(message: describeError(e, detailed: false));
     } finally {
       if (!cancelled) dialog.close();
       _loadingRandom = false;
@@ -632,7 +632,7 @@ class _FolderTile extends StatelessWidget {
                     setState(() {
                       loading = false;
                     });
-                    showToast(message: res.errorMessage ?? "Error");
+                    showToast(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
                   }
                 },
                 child: Text("Confirm".tl),
@@ -690,7 +690,7 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
               });
               widget.data.addFolder!(controller.text).then((b) {
                 if (b.error) {
-                  showToast(message: b.errorMessage ?? "Error");
+                  showToast(message: b.errorMessage ?? "操作失败（没有返回具体原因）");
                   setState(() {
                     loading = false;
                   });

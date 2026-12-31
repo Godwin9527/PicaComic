@@ -40,6 +40,8 @@ import 'package:pica_comic/utils/translations.dart';
 import 'nhentai_network/models.dart';
 import 'picacg_network/models.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 typedef DownloadingCallback = void Function();
 
 class DownloadManager with _DownloadDb implements Listenable {
@@ -156,7 +158,7 @@ class DownloadManager with _DownloadDb implements Listenable {
           await i.delete(recursive: true);
         }
       } catch (e) {
-        return e.toString();
+        return describeError(e);
       }
     }
 
@@ -428,7 +430,7 @@ class DownloadManager with _DownloadDb implements Listenable {
       return null;
     } catch (e, s) {
       LogManager.addLog(LogLevel.error, "IO", "$e/n$s");
-      return e.toString();
+      return describeError(e);
     }
   }
 

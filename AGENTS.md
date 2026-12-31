@@ -66,12 +66,20 @@ flutter build apk --release
   - 5.1.14：NH「我的组合」从分类结果页移到 NH 分类总览页顶端（`lib/pages/category_page.dart` 的 `_NhPresetSection`，点击直接打开 `CategoryComicsPage(initialSort: preset.sort, displayTitle: preset.name)`；`lib/pages/category_comics_page.dart` 新增 `initialSort` 并在 `findData` 初始化排序后套用、移除原顶部组合栏；`lib/utils/nhentai_filter_presets.dart` 新增 `nhentaiFilterPresetsRevision` ValueNotifier，保存/删除后自增以即时刷新总览页）。
   - 5.1.15：① 修复 NH 组合结果页等列表界面滚轮倍率无效：`lib/components/scroll.dart` 的 `SmoothScrollProvider` 自己处理指针滚轮（`Listener.onPointerSignal` + `animateTo`）绕过全局包装器，现把位移乘 `currentInterfaceWheelMultiplier()`（仅桌面，`components.dart` 引入 `wheel_scroll.dart`）；② 海报卡片标签转中文：`lib/components/comic_tile.dart` 海报模式新增 `_posterTagText`（带 namespace 按命名空间、否则按标签表，幂等），`lib/foundation/comic_source/built_in/nhentai.dart` 的 `_NhentaiComicTile.description` 把 English/日本語 译为中文；③ 连续模式自动翻页改平滑滚动：新增 `settings[123]`「自动翻页滚动速度」（10–400 px/s 步进 10 默认 60，支持漫画特定设置），`lib/pages/reader/reading_logic.dart` 新增 `autoScrollSpeed`/`_autoScrollContinuously()`（16ms 循环 `jumpTo`，打开工具栏/设置面板或放大时暂停，章末 `jumpToNextChapter` 等加载后从章首继续，最后一章末自动停止），`lib/pages/reader/reading_settings.dart` 连续模式显示速度滑块（非连续才显示原「自动翻页时间间隔」），全局 `lib/pages/settings/reading_settings.dart` 新增同项，`lib/pages/reader/tool_bar.dart` 连续模式开启自动翻页时收起工具栏，`lib/pages/reader/image_view.dart` 自动翻页时不更新 `TapController.lastScrollTime` 保证单击可呼出工具栏暂停；`lib/utils/sync_scope.dart` 阅读加 123、`uncoveredSyncSettingIndices` 上限 124；`settings_search.dart` 新增「自动翻页滚动速度」。
   - 备份 `D:/A-01-save/03-AI备份/PicaComic/20270101_0123_v5.1.13_NH组合移至分类总览页前/`、`D:/A-01-save/03-AI备份/PicaComic/20270101_0130_v5.1.14_滚轮倍率与标签翻译修复前/`。
+  - tag `v5.1.15` 触发 Actions `53010259654` 四 job（version/windows/android/release）全绿并自动发布 Release `v5.1.15`（3 签 APK + `PicaComic-5.1.15-windows.zip`，4 资产 uploaded）。
+
+- `待提交`：5.1.16+46221，全局错误信息中文化：新增 `lib/utils/error_message.dart`（`describeError` / `humanizeErrorText`：按 TLS 握手、DNS、连接被拒/中断、超时、HTTP 状态码（400–504）、Cloudflare、登录失效、空数据、解析/类型、文件系统、取消、通用网络等归类，输出中文「原因 / 可能原因 / 建议 / 原始错误」，已是中文或内部哨兵值（如 `Content Warning`）原样返回；`isNetworkError`）；
+  `lib/network/res.dart`：`errorMessage` 改为基于 `_rawError` 的 getter，访问时自动中文化（原始英文保留在「原始错误」行，兼容 `contains("Login expired"/"Empty data"/"handshake")` 与 `== "Content Warning"` 等既有判断）；`errorMessageWithoutNull` 兜底改中文；
+  `lib/pages/comic_page.dart`：一键收藏三项 catch 用 `describeError(e)`，结果对话框失败项改为「标题 + 多行中文详细原因 + 建议」排版；
+  `lib/components/message.dart`：Toast 文本加最大宽度约束（屏宽−64）与 6 行省略，容纳多行错误；
+  各页 `showToast(message: e.toString())` 统一改 `describeError(e, detailed: false)`，`error = e.toString()`、`Text(error.toString())`、`download.dart` 返回值同理；`"Unknown Error"/"Network Error"/"Error"` 英文兜底改中文；
+  备份 `D:/A-01-save/03-AI备份/PicaComic/20270101_0152_v5.1.15_中文详细报错前/`；本地 Windows 已同步 5.1.16。
 
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.15+46220。
-- 本地 Android：`PicaComic-Android-5.1.13/`（versionCode 46218；5.1.14/5.1.15 未本地构建 Android，由 Actions 构建发布）。
-- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.15（64 个核心文件与构建产物一致）。
+- 当前版本 5.1.16+46221。
+- 本地 Android：`PicaComic-Android-5.1.13/`（versionCode 46218；5.1.14 起未本地构建 Android，由 Actions 构建发布）。
+- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.16（64 个核心文件与构建产物一致）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -89,7 +97,7 @@ flutter build apk --release
 
 ## 待办
 - GitHub Actions 已于 2026-12-31 由用户在网页 Actions 页手动重新启用（fork 用量规模触发自动停用仍可能复发：复发时页面点重新启用，或本地构建后 `gh release create` 手动发版）。
-- 手机端安装 `v5.1.15` APK（GitHub Release）：验证 NH 分类总览页顶部「我的组合」直接进入筛选结果页、海报卡片标签中文、连续模式自动翻页平滑滚动。
+- 手机端安装 `v5.1.16` APK（GitHub Release）：验证各页面报错均为中文详细原因；桌面端重启 `pica_comic.exe` 后复现网络失败（如断网/停代理）时一键收藏等提示应为中文说明。
 - Windows 应用运行时会锁住 `PicaComic-Windows/` 内 exe/dll：本地构建同步前需先关闭正在运行的 `pica_comic.exe`（本次同步曾因此 `PermissionError: [WinError 32]`，构建产物在 `build/windows/x64/runner/Release` 可直接补拷）。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
@@ -166,3 +174,9 @@ flutter build apk --release
     - `lib/components/comic_tile.dart`：`_posterTagText`（海报标签中文翻译，幂等）；`nhentai.dart`：`_NhentaiComicTile.description` 语言中文化。
     - `lib/pages/reader/reading_logic.dart`：`autoScrollSpeed`（`settings[123]`，10–400 px/s 默认 60）、`_autoScrollContinuously()`；`reading_settings.dart`（阅读中/全局）连续模式「自动翻页滚动速度」滑块；`tool_bar.dart` 连续模式开启自动翻页时收起工具栏；`image_view.dart` 自动翻页时不更新 `lastScrollTime`；`base.dart` 新增 `settings[123]`；`sync_scope.dart` 123 归「阅读」、上限 124；`settings_search.dart` 新增条目。
     - 合并注意：上游若改 `SmoothCustomScrollView`/`SmoothScrollProvider` 滚轮处理或阅读器自动翻页逻辑，保留倍率与 `_autoScrollContinuously` 平滑滚动；NH 总览页组合栏依赖 `nhentaiFilterPresetsRevision` 刷新。
+
+13. **全局错误信息中文化（5.1.16 新增）**
+    - `lib/utils/error_message.dart`（新增）：`describeError(error, {detailed})`、`humanizeErrorText(raw, {detailed})`、`isNetworkError(error)`；英文技术异常按类别转中文「原因 / 可能原因 / 建议 / 原始错误」；中文文本与内部哨兵值原样返回。
+    - `lib/network/res.dart`：`Res` 存 `_rawError`，`errorMessage` getter 自动调用 `humanizeErrorText`（保留原始文本于末行，兼容既有 `contains` 判断）；`Res.errorMessageWithoutNull` 兜底中文。
+    - `lib/pages/comic_page.dart` 一键收藏 catch 用 `describeError`、结果对话框失败项分行展示；`lib/components/message.dart` Toast 约束宽度与行数；各页 `e.toString()` Toast/展示改 `describeError`；英文兜底文案改中文。
+    - 合并注意：上游若新增错误展示点直接 `e.toString()` 或英文兜底，应改为 `describeError(...)`；`Res.errorMessage` 现有「原始错误」行不可删（逻辑判断依赖原文关键词）。

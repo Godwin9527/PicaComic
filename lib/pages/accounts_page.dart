@@ -142,7 +142,7 @@ class AccountsPage extends StatelessWidget {
             final List account = element.data["account"];
             var res = await element.account!.login!(account[0], account[1]);
             if (res.error) {
-              final errorMessage = res.errorMessage ?? "Network Error";
+              final errorMessage = res.errorMessage ?? "网络错误（没有返回具体原因）";
               final isCopy210 = element.key == 'copy_manga' &&
                   (errorMessage.contains('Invalid status code: 210') ||
                       RegExp(r'"code"\s*:\s*210(?!\d)').hasMatch(errorMessage));
@@ -303,7 +303,7 @@ class _LoginPageState extends State<_LoginPage> {
     });
     widget.login(username, password).then((value) {
       if (value.error) {
-        final errorMessage = value.errorMessage ?? "Network Error";
+        final errorMessage = value.errorMessage ?? "网络错误（没有返回具体原因）";
         final isCopy210 = widget.source?.key == 'copy_manga' &&
             (errorMessage.contains('Invalid status code: 210') ||
                 RegExp(r'"code"\s*:\s*210(?!\d)').hasMatch(errorMessage));

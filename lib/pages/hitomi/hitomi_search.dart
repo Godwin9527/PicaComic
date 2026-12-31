@@ -311,7 +311,7 @@ class _HitomiSearchComicTile extends ComicTile {
         }
         dialog.close();
         if (res.error) {
-          showToast(message: res.errorMessage ?? "Error");
+          showToast(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
         } else {
           var history = await History.findOrCreate(res.data);
           App.globalTo(

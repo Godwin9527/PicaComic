@@ -23,6 +23,8 @@ import 'settings/settings_page.dart';
 import '../main.dart';
 import 'accounts_page.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 class WelcomePage extends StatefulWidget {
   const WelcomePage({super.key});
 
@@ -571,7 +573,7 @@ class _ComicSourceState extends State<_ComicSource>
       }
       await appdata.updateSettings();
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     } finally {
       loading.close();
       if (mounted) setState(() => _busyKey = null);
@@ -613,7 +615,7 @@ class _ComicSourceState extends State<_ComicSource>
               .toList();
           await appdata.updateSettings();
         } catch (e) {
-          showToast(message: e.toString());
+          showToast(message: describeError(e, detailed: false));
         } finally {
           if (mounted) setState(() => _busyKey = null);
         }

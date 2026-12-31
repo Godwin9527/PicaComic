@@ -221,7 +221,7 @@ abstract class ComicsPage<T extends BaseComic> extends StatelessWidget {
                 removeSliver(header) ?? const SizedBox(),
                 Expanded(
                     child: NetworkError(
-                  message: logic.message ?? "Network Error",
+                  message: logic.message ?? "网络错误（没有返回具体原因）",
                   retry: logic.refresh,
                   withAppbar: title != null,
                 ))

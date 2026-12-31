@@ -17,6 +17,8 @@ import 'get_gallery_id.dart';
 import 'package:pica_comic/utils/zip_utils.dart';
 import 'package:pica_comic/utils/translations.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 class DownloadedGallery extends DownloadedItem{
   Gallery gallery;
   double? size;
@@ -246,7 +248,7 @@ class EhDownloadingItem extends DownloadingItem{
       catch(e, s){
         if (_stop || generation != _generation) return;
         log("$e\n$s", "Download", LogLevel.error);
-        showToast(message: e.toString());
+        showToast(message: describeError(e, detailed: false));
         onError?.call();
         return;
       }

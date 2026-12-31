@@ -26,6 +26,8 @@ import 'package:pica_comic/utils/translations.dart';
 import 'local_favorites.dart';
 import 'network_to_local.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 part 'favorite_actions.dart';
 part 'side_bar.dart';
 part 'local_favorites_page.dart';

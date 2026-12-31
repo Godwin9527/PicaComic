@@ -8,6 +8,8 @@ import 'package:pica_comic/network/cookie_jar.dart';
 import 'package:pica_comic/pages/webview.dart';
 import 'package:pica_comic/utils/translations.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 /// EH's Prime login protocol; the script owns cookie validation and success.
 class EhScriptLoginPage extends StatefulWidget {
   const EhScriptLoginPage({
@@ -81,7 +83,7 @@ class _EhScriptLoginPageState extends State<EhScriptLoginPage> {
         setState(() => _error = '登录失败'.tl);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = describeError(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -113,7 +115,7 @@ class _EhScriptLoginPageState extends State<EhScriptLoginPage> {
         succeeded = true;
         return true;
       } catch (e) {
-        if (mounted) setState(() => _error = e.toString());
+        if (mounted) setState(() => _error = describeError(e));
         return false;
       } finally {
         checking = false;
@@ -194,7 +196,7 @@ class _EhScriptLoginPageState extends State<EhScriptLoginPage> {
       }
       if (mounted && succeeded) Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = describeError(e));
     } finally {
       closed = true;
       if (mounted) setState(() => _busy = false);

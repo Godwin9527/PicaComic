@@ -72,6 +72,8 @@ import 'package:pica_comic/foundation/image_translation/translation_sources.dart
 import 'package:pica_comic/foundation/image_translation/translation_targets.dart';
 import 'package:pica_comic/foundation/image_translation/translation_worker.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 part "reading_settings.dart";
 part "picacg_settings.dart";
 part "network_setting.dart";

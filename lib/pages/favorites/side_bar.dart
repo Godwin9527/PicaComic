@@ -514,7 +514,7 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
       controller.close();
     } catch (e, s) {
       controller.close();
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       log("$e\n$s", "IO", LogLevel.error);
     }
   }

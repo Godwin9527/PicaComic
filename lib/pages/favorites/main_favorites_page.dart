@@ -20,6 +20,8 @@ import "local_favorites.dart";
 import "local_search_page.dart";
 import "network_favorite_page.dart";
 
+import 'package:pica_comic/utils/error_message.dart';
+
 class FavoritesPageController extends StateController {
   String? current;
 
@@ -1236,7 +1238,7 @@ mixin class _LocalFavoritesManager {
       controller.close();
     } catch (e, s) {
       controller.close();
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       log("$e\n$s", "IO", LogLevel.error);
     }
   }

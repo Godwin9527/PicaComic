@@ -67,7 +67,7 @@ class NetworkError extends StatelessWidget {
           retry?.call();
         } catch (e, s) {
           log("$e\n$s", "Comic source settings", LogLevel.error);
-          showToast(message: e.toString());
+          showToast(message: describeError(e, detailed: false));
         }
       };
     }
@@ -291,7 +291,7 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
             data!.addAll(value.data);
           });
         } else {
-          var message = value.errorMessage ?? "Network Error";
+          var message = value.errorMessage ?? "网络错误（没有返回具体原因）";
           if (message.length > 20) {
             message = "${message.substring(0, 20)}...";
           }

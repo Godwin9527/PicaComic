@@ -286,7 +286,7 @@ class JmNetwork {
           cookieJar: cookieJar, expiredTime: CacheExpiredTime.no);
       if (res.statusCode == 401) {
         var message =
-            const JsonDecoder().convert(res.data)["errorMsg"] ?? "Error";
+            const JsonDecoder().convert(res.data)["errorMsg"] ?? "操作失败（没有返回具体原因）";
         if (message == "請先登入會員" && jm.isLogin && !isRetry) {
           var res = await jm.reLogin();
           if (res) {
@@ -309,7 +309,7 @@ class JmNetwork {
         print(e);
       }
       if (e.type != DioExceptionType.unknown) {
-        return Res<String>(null, errorMessage: e.message ?? "Network Error");
+        return Res<String>(null, errorMessage: e.message ?? "网络错误（没有返回具体原因）");
       } else {
         return Res<String>(null, errorMessage: e.toString().split("\n")[1]);
       }
@@ -336,7 +336,7 @@ class JmNetwork {
         return Res(null,
             errorMessage: const JsonDecoder().convert(
                     const Utf8Decoder().convert(res.data))["errorMsg"] ??
-                "Unknown Error".toString());
+                "未知错误（没有返回具体原因）".toString());
       }
       var resData = convertData(
           (const JsonDecoder()

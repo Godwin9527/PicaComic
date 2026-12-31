@@ -1,11 +1,20 @@
 import 'package:flutter/cupertino.dart';
+import 'package:pica_comic/utils/error_message.dart';
 
 @immutable
 class Res<T> {
-  /// error info
-  final String? errorMessage;
+  /// 原始错误文本（英文技术异常或已是中文的业务提示）
+  final String? _rawError;
 
-  String get errorMessageWithoutNull => errorMessage ?? "Unknown Error";
+  /// 面向用户的错误信息：英文/技术性异常会自动转成中文的「原因/可能原因/建议/原始错误」，
+  /// 已是中文的错误或内部哨兵值（如 "Content Warning"）原样返回。
+  String? get errorMessage {
+    final raw = _rawError;
+    if (raw == null) return null;
+    return humanizeErrorText(raw);
+  }
+
+  String get errorMessageWithoutNull => errorMessage ?? "未知错误（没有可用的错误信息）";
 
   /// data
   final T? _data;
@@ -31,13 +40,14 @@ class Res<T> {
 
   Res.fromErrorRes(Res another, {this.subData})
       : _data = null,
-        errorMessage = another.errorMessageWithoutNull;
+        _rawError = another._rawError ?? "未知错误（没有可用的错误信息）";
 
   /// network result
-  const Res(this._data, {this.errorMessage, this.subData});
+  const Res(this._data, {String? errorMessage, this.subData})
+      : _rawError = errorMessage;
 
   const Res.error(String err)
       : _data = null,
         subData = null,
-        errorMessage = err;
+        _rawError = err;
 }

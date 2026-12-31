@@ -9,6 +9,8 @@ import 'package:pica_comic/utils/translations.dart';
 import '../foundation/app.dart';
 import '../pages/comic_page.dart';
 
+import 'package:pica_comic/utils/error_message.dart';
+
 bool canHandle(String text){
   if(!text.isURL){
     return false;
@@ -61,7 +63,7 @@ bool handleAppLinks(Uri uri, {bool showMessageWhenError = true}){
           """) as String?;
         } catch (e) {
           Log.error(sourceKey, 'Failed to handle comic link: $e');
-          if (showMessageWhenError) showToast(message: e.toString());
+          if (showMessageWhenError) showToast(message: describeError(e, detailed: false));
           return false;
         }
       }

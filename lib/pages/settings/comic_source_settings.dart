@@ -143,7 +143,7 @@ class _ComicSourceSettingsState extends State<ComicSourceSettings> {
           MyApp.updater?.call();
           StateController.findOrNull(tag: "me_page_sources")?.update();
         } catch (e) {
-          showToast(message: e.toString());
+          showToast(message: describeError(e, detailed: false));
         }
       },
     );
@@ -177,7 +177,7 @@ class _ComicSourceSettingsState extends State<ComicSourceSettings> {
       await File(source.filePath).writeAsString(res.data!);
     } catch (e) {
       if (cancel) return;
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     } finally {
       controller.close();
     }
@@ -295,11 +295,11 @@ class _ComicSourceSettingsState extends State<ComicSourceSettings> {
       }
       LogManager.addLog(
           LogLevel.error, "ComicSourceSettings.chooseFile", e.toString());
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     } catch (e, s) {
       LogManager.addLog(
           LogLevel.error, "ComicSourceSettings.chooseFile", "$e\n$s");
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     }
   }
 
@@ -327,7 +327,7 @@ class _ComicSourceSettingsState extends State<ComicSourceSettings> {
       await addSource(res.data!, fileName);
     } catch (e) {
       if (cancel) return;
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     } finally {
       controller.close();
     }
@@ -431,7 +431,7 @@ class _CheckUpdatesButtonState extends State<_CheckUpdatesButton> {
           _ComicSourceSettingsState.update(source);
         }
       } catch (e) {
-        showToast(message: e.toString());
+        showToast(message: describeError(e, detailed: false));
       }
       loadingController.close();
     }
@@ -2071,7 +2071,7 @@ class _SliverBuiltInSourcesState extends State<_SliverBuiltInSources> {
       }
       await _checkForUpdates();
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     } finally {
       if (mounted) setState(() => _addingKey = null);
     }
@@ -2469,7 +2469,7 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
                             "ComicSource.sources[${jsonEncode(source.key)}].settings[${jsonEncode(key)}].callback()");
                       } catch (e, s) {
                         log("$e\n$s", "Comic source settings", LogLevel.error);
-                        showToast(message: e.toString());
+                        showToast(message: describeError(e, detailed: false));
                       } finally {
                         if (mounted) {
                           setState(() => _callbackRunning = false);

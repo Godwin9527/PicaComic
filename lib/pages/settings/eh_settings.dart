@@ -129,7 +129,7 @@ class _EhProfileSelectPageState extends State<EhProfileSelectPage> {
           : error != null
               ? Center(child: Text(error!))
               : profiles == null
-                  ? const Center(child: Text("Unknown Error"))
+                  ? const Center(child: Text("未知错误（没有返回具体原因）"))
                   : buildBody(),
     );
   }

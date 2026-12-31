@@ -70,7 +70,7 @@ Future<void> newFolder() async {
                       Navigator.of(context).pop();
                     } catch (e) {
                       setState(() {
-                        error = e.toString();
+                        error = describeError(e);
                       });
                     }
                   }
@@ -159,7 +159,7 @@ Future<List<FavoriteItem>> updateComicsInfo(String folder) async {
       if (source.loadComicInfo == null) throw "漫画源不支持加载详情".tl;
     }
   } catch (e) {
-    showToast(message: e.toString());
+    showToast(message: describeError(e, detailed: false));
     return comics;
   }
 
@@ -542,7 +542,7 @@ Future<void> importNetworkFolder(
       await fetchNext();
       updateDialog?.call();
     } catch (e) {
-      errorMsg = e.toString();
+      errorMsg = describeError(e);
       updateDialog?.call();
       break;
     }

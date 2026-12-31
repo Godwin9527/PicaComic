@@ -81,7 +81,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
             cover: c.coverPath,
           ));
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
     }
   }
 
@@ -683,7 +683,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                               sourceKey: source.key,
                             ));
                       } catch (e) {
-                        showToast(message: e.toString());
+                        showToast(message: describeError(e, detailed: false));
                       }
                     },
                   ),
@@ -1065,7 +1065,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
         throw "漫画源不支持阅读".tl;
       }
     } catch (e) {
-      showToast(message: e.toString());
+      showToast(message: describeError(e, detailed: false));
       return;
     }
 
@@ -1081,7 +1081,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
       if (cancel) return;
       dialog.close();
       if (res.error) {
-        showToast(message: res.errorMessage ?? "Error");
+        showToast(message: res.errorMessage ?? "操作失败（没有返回具体原因）");
       } else {
         var history = await HistoryManager().find(c.target);
         App.globalTo(
@@ -1100,7 +1100,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
         );
       }
     } catch (e) {
-      if (!cancel) showToast(message: e.toString());
+      if (!cancel) showToast(message: describeError(e, detailed: false));
     } finally {
       if (!cancel) dialog.close();
     }

@@ -150,7 +150,7 @@ class EhNetwork {
       } else {
         message = e.toString().split("\n").elementAtOrNull(1);
       }
-      return Res(null, errorMessage: message ?? "Network Error");
+      return Res(null, errorMessage: message ?? "网络错误（没有返回具体原因）");
     } catch (e) {
       String? message;
       if (e.toString() != "null") {
@@ -160,7 +160,7 @@ class EhNetwork {
         message =
             "Redirect loop: No permission to view this page. \nCheck your account and cookie.";
       }
-      return Res(null, errorMessage: message ?? "Network Error");
+      return Res(null, errorMessage: message ?? "网络错误（没有返回具体原因）");
     }
   }
 
@@ -191,13 +191,13 @@ class EhNetwork {
       } else {
         message = e.toString().split("\n").elementAtOrNull(1);
       }
-      return Res(null, errorMessage: message ?? "Network Error");
+      return Res(null, errorMessage: message ?? "网络错误（没有返回具体原因）");
     } catch (e) {
       String? message;
       if (e.toString() != "null") {
         message = e.toString();
       }
-      return Res(null, errorMessage: message ?? "Network Error");
+      return Res(null, errorMessage: message ?? "网络错误（没有返回具体原因）");
     }
   }
 
@@ -228,14 +228,14 @@ class EhNetwork {
       } else {
         message = e.toString().split("\n").elementAtOrNull(1);
       }
-      return Res(null, errorMessage: message ?? "Network Error");
+      return Res(null, errorMessage: message ?? "网络错误（没有返回具体原因）");
     } catch (e, s) {
       LogManager.addLog(LogLevel.error, "Network", "$e\n$s");
       String? message;
       if (e.toString() != "null") {
         message = e.toString();
       }
-      return Res(null, errorMessage: message ?? "Network Error");
+      return Res(null, errorMessage: message ?? "网络错误（没有返回具体原因）");
     }
   }
 
@@ -867,7 +867,7 @@ class EhNetwork {
       String gid, String imgKey, int p, String nl) async {
     var res = await request("$ehBaseUrl/s/$imgKey/$gid-$p?nl=$nl");
     if (res.error) {
-      throw res.errorMessage ?? "error";
+      throw res.errorMessage ?? "操作失败（没有返回具体原因）";
     } else {
       var document = parse(res.data);
       var image = document.querySelector("div#i3 > a > img")?.attributes["src"];

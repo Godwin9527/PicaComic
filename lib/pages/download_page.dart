@@ -39,6 +39,8 @@ import 'package:pica_comic/utils/translations.dart';
 import 'package:pica_comic/components/components.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
 
+import 'package:pica_comic/utils/error_message.dart';
+
 enum DownloadSortType {
   time(0),
   name(1),
@@ -2359,7 +2361,7 @@ class _DownloadedComicInfoViewState extends State<DownloadedComicInfoView>
         });
       }
     } catch (e) {
-      if (mounted) showToast(message: e.toString());
+      if (mounted) showToast(message: describeError(e, detailed: false));
     } finally {
       if (mounted) setState(() => _loadingEps = false);
     }

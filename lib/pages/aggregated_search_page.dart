@@ -276,7 +276,7 @@ class _SearchResultItemState extends State<_SearchResultItem>
         });
       } else {
         setState(() {
-          error = res.errorMessage ?? "Unknown error".tl;
+          error = res.errorMessage ?? "未知错误（没有返回具体原因）";
           isLoading = false;
         });
       }
