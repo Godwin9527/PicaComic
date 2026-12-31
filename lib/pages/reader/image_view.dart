@@ -403,8 +403,26 @@ extension ImageExt on ComicReadingPage {
                 position: logic.photoViewController.position -
                     Offset(0, pointerSignal.scrollDelta.dy));
           } else if (!App.isMacOS) {
-            logic.scrollController
-                .smoothTo(pointerSignal.scrollDelta.dy * wheelMultiplier());
+            final controller = logic.scrollController;
+            if (!controller.hasClients) return;
+            final position = controller.position;
+            final before = position.pixels;
+            final raw = pointerSignal.scrollDelta.dy;
+            final target = (before + raw * wheelMultiplier())
+                .clamp(position.minScrollExtent, position.maxScrollExtent)
+                .toDouble();
+            // 内层 Scrollable 会先用原始位移覆盖我们的滚动；等本轮事件分发与
+            // PointerSignalResolver 执行完成后，再按倍率修正到目标位置。
+            scheduleMicrotask(() {
+              if (!controller.hasClients) return;
+              final current = controller.position;
+              final clamped = target
+                  .clamp(current.minScrollExtent, current.maxScrollExtent)
+                  .toDouble();
+              if ((current.pixels - clamped).abs() > 0.5) {
+                current.jumpTo(clamped);
+              }
+            });
           }
         }
       }
@@ -433,7 +451,7 @@ extension ImageExt on ComicReadingPage {
         },
         onPointerDown: (details) => logic.mouseScroll = false,
         child: NotificationListener<ScrollUpdateNotification>(
-          child: body,
+          child: ReaderWheelArea(child: body),
           onNotification: (notification) {
             TapController.lastScrollTime = DateTime.now();
             if (!logic.scrollController.hasClients) return false;

@@ -284,7 +284,7 @@ class _ReadingSettingsState extends State<ReadingSettings> {
             ),
           ),
         ),
-        // 鼠标滚轮滚动倍率（仅桌面端、「从上至下(连续)」模式显示）
+        // 阅读器滚轮滚动倍率（仅桌面端、「从上至下(连续)」模式显示）
         if (App.isDesktop &&
             appdata.getReaderSetting(
                   isEnabledSpecificSettings ? comicId : null,
@@ -314,7 +314,7 @@ class _ReadingSettingsState extends State<ReadingSettings> {
               final value = readMultiplier();
               return ListTile(
                 leading: const Icon(Icons.mouse),
-                title: Text("鼠标滚轮滚动倍率".tl),
+                title: Text("阅读器滚轮滚动倍率".tl),
                 subtitle: Slider(
                   value: value,
                   min: 0.2,

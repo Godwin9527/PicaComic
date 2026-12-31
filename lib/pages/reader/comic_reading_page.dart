@@ -39,6 +39,7 @@ import 'package:pica_comic/pages/comic_page.dart';
 import 'package:pica_comic/pages/follow_updates_page.dart';
 import 'package:pica_comic/pages/settings/settings_page.dart';
 import 'package:pica_comic/utils/keep_screen_on.dart';
+import 'package:pica_comic/utils/wheel_scroll.dart';
 import 'package:pica_comic/foundation/image_manager.dart';
 import 'package:pica_comic/foundation/image_enhance_shader.dart';
 import 'package:pica_comic/pages/reader/shader_image.dart';

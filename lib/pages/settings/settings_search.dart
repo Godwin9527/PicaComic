@@ -368,9 +368,9 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   _SettingsSearchEntry("页面动画", 1),
   _SettingsSearchEntry("阅读模式", 1, keywords: ["gallery", "continuous"]),
   _SettingsSearchEntry(
-    "鼠标滚轮滚动倍率",
+    "阅读器滚轮滚动倍率",
     1,
-    keywords: ["wheel", "scroll", "mouse", "滚轮", "倍率"],
+    keywords: ["wheel", "scroll", "mouse", "滚轮", "倍率", "阅读器"],
     visible: () => App.isDesktop,
   ),
   _SettingsSearchEntry(
@@ -535,6 +535,12 @@ final _settingsSearchIndex = <_SettingsSearchEntry>[
   _SettingsSearchEntry("主题模式", 0, keywords: ["dark", "light"]),
   _SettingsSearchEntry("主题颜色", 0, keywords: ["accent", "color"]),
   _SettingsSearchEntry("界面文字大小", 0, keywords: ["font", "text", "scale", "文字", "缩放", "字号"]),
+  _SettingsSearchEntry(
+    "界面滚轮滚动倍率",
+    0,
+    keywords: ["wheel", "scroll", "mouse", "滚轮", "倍率", "界面"],
+    visible: () => App.isDesktop,
+  ),
   _SettingsSearchEntry(
     "预测性返回动画",
     0,

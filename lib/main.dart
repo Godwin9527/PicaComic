@@ -30,6 +30,7 @@ import 'package:pica_comic/utils/android_widget.dart';
 import 'package:pica_comic/utils/ohos_widget.dart';
 import 'package:pica_comic/utils/android_first_use_manager.dart';
 import 'package:pica_comic/utils/tags_translation.dart';
+import 'package:pica_comic/utils/wheel_scroll.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'components/components.dart';
@@ -94,18 +95,21 @@ double currentGlobalTextScaleFactor() {
 }
 
 Widget _applyGlobalTextScale(BuildContext context, Widget child) {
+  Widget result = child;
   final factor = currentGlobalTextScaleFactor();
-  if ((factor - 1.0).abs() < 0.001) {
-    return child;
+  if ((factor - 1.0).abs() >= 0.001) {
+    final data = MediaQuery.maybeOf(context);
+    if (data != null) {
+      result = MediaQuery(
+        data: data.copyWith(textScaler: TextScaler.linear(factor)),
+        child: result,
+      );
+    }
   }
-  final data = MediaQuery.maybeOf(context);
-  if (data == null) {
-    return child;
+  if (App.isDesktop) {
+    result = GlobalWheelScrollMultiplier(child: result);
   }
-  return MediaQuery(
-    data: data.copyWith(textScaler: TextScaler.linear(factor)),
-    child: child,
-  );
+  return result;
 }
 
 class _CustomScrollBehavior extends MaterialScrollBehavior {

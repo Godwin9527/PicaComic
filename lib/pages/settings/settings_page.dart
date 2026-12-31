@@ -2237,6 +2237,64 @@ class _SettingsPageState extends State<SettingsPage> implements PopEntry {
     });
   }
 
+  Widget _buildInterfaceWheelMultiplierTile() {
+    void apply(double v) {
+      while (appdata.settings.length <= 122) {
+        appdata.settings.add("");
+      }
+      appdata.settings[122] = v.clamp(0.2, 5.0).toStringAsFixed(1);
+    }
+
+    return StatefulBuilder(builder: (context, setLocalState) {
+      final raw = appdata.settings.length > 122
+          ? appdata.settings[122].trim()
+          : '';
+      final parsed = double.tryParse(raw);
+      final current =
+          (parsed == null || parsed <= 0 ? 1.0 : parsed.clamp(0.2, 5.0))
+              .toDouble();
+      void onChanged(double v) {
+        apply(v);
+        setLocalState(() {});
+      }
+
+      void onChangeEnd(double v) {
+        apply(v);
+        setLocalState(() {});
+        appdata.updateSettings();
+      }
+
+      if (App.isFluent) {
+        return fluent.ListTile(
+          leading: const Icon(Icons.mouse),
+          title: Text("界面滚轮滚动倍率".tl),
+          subtitle: fluent.Slider(
+            value: current,
+            min: 0.2,
+            max: 5.0,
+            divisions: 48,
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
+          ),
+          trailing: Text("${current.toStringAsFixed(1)}×"),
+        );
+      }
+      return ListTile(
+        leading: const Icon(Icons.mouse),
+        title: Text("界面滚轮滚动倍率".tl),
+        subtitle: Slider(
+          value: current,
+          min: 0.2,
+          max: 5.0,
+          divisions: 48,
+          onChanged: onChanged,
+          onChangeEnd: onChangeEnd,
+        ),
+        trailing: Text("${current.toStringAsFixed(1)}×"),
+      );
+    });
+  }
+
   Widget buildFluentAppearanceSettings(BuildContext context) {
     return Column(
       children: [
@@ -2320,6 +2378,7 @@ class _SettingsPageState extends State<SettingsPage> implements PopEntry {
           },
         ),
         _buildUiTextScaleTile(),
+        if (App.isDesktop) _buildInterfaceWheelMultiplierTile(),
         fluent.ListTile(
           leading: const Icon(Icons.dark_mode),
           title: Text("深色模式".tl),
@@ -2660,6 +2719,7 @@ class _SettingsPageState extends State<SettingsPage> implements PopEntry {
             },
           ),
           _buildUiTextScaleTile(),
+          if (App.isDesktop) _buildInterfaceWheelMultiplierTile(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: _themeModes(),

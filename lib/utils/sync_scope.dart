@@ -91,8 +91,8 @@ const List<SyncScopeGroup> syncScopeGroups = [
   SyncScopeGroup(
     id: 'appearance',
     title: '外观',
-    description: '主题色、深色模式、纯黑背景、语言、Fluent UI、液态玻璃导航、高刷新率、全局界面文字大小',
-    settingIndices: [27, 32, 38, 50, 81, 84, 91, 103, 119],
+    description: '主题色、深色模式、纯黑背景、语言、Fluent UI、液态玻璃导航、高刷新率、全局界面文字大小、界面滚轮滚动倍率',
+    settingIndices: [27, 32, 38, 50, 81, 84, 91, 103, 119, 122],
   ),
   SyncScopeGroup(
     id: 'local_favorites',
@@ -215,7 +215,7 @@ List<int> uncoveredSyncSettingIndices() {
     covered.addAll(group.settingIndices);
   }
   return [
-    for (var i = 0; i < 122; i++)
+    for (var i = 0; i < 123; i++)
       if (!covered.contains(i) && !alwaysSyncSettingIndices.contains(i)) i
   ];
 }
