@@ -58,11 +58,13 @@ flutter build apk --release
 - `2a403f3b`：5.1.10+46215，应用内检查更新抗限流：`_latestRelease()` 先走 GitHub API，失败（如未认证 403 限流/超时/不可达）自动回退请求 `github.com/.../releases/latest`（不跟随重定向，从 `Location` 解析 tag）；回退模式更新对话框改为「打开发布页面」浏览器下载；手动检查失败弹窗显示具体原因（`describeUpdateException`）并提供打开发布页按钮；更新历史页错误可读化 + 发布页入口；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-30_0445_v5.1.9_检查更新回退网页与失败原因前/`。Actions `52610061000` 四 job 全绿，Release `v5.1.10` 4 资产齐全，`/releases/latest` = v5.1.10。
 - `6d7ecfa2`：5.1.11+46216，漫画详情页操作栏「点赞」前新增「一键收藏」按钮，单向补充 点赞 + 平台默认收藏夹 + 本地收藏夹（已完成项跳过、不取消、不移动、不重复添加；全部完成时无动作无提示；有失败项弹「一键收藏结果」对话框逐项说明）；`settings[117]` 一键收藏默认本地收藏夹（空=默认收藏夹，不存在自动创建），本地收藏设置页新增下拉，归本地收藏分组；各源补充 `oneClickLike/oneClickIsPlatformFavorited/oneClickAddPlatformFavorite`（JM/PicACG/EH/NH/绅士漫画 + JS 源通用逻辑）；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-31_0301_v5.1.10_一键收藏功能前/`。tag 触发的 Actions `52819198288` 长时间 queued 被取消，改 `gh workflow run build-release.yml` 手动触发 `52823286279` 四 job 全绿，Release `v5.1.11` 4 资产齐全（arm64 69.2MB / x86_64 74.6MB / 通用 171.4MB / Windows zip 33.5MB），`/releases/latest` = v5.1.11。
 
+- `30f9224b`：5.1.12+46217，四项改动：① 桌面端（仅 Windows/桌面）漫画列表新增默认「海报网格」布局（`lib/utils/desktop_grid.dart`、`lib/components/layout.dart`、`lib/components/comic_tile.dart`；每行固定列数 2–8 默认 5、大封面 2:3、标题预留固定行数 1–4 默认 3 且超长省略+悬停完整标题、元信息 1 行、卡片间距 4–32 默认 14、标题字号 12–22 默认 15、元信息字号 10–18 默认 12、标签数量 0–10 默认 0，`settings[118]`；桌面保留经典详细列表/极简封面，手机不改；探索设置 `explore_settings.dart` 增加桌面漫画块设置）② 全局界面文字大小 80%–150% 步进 5% 默认 100%（`settings[119]`，`lib/main.dart` 的 `_applyGlobalTextScale` 包裹 `MediaQuery.textScaler`，设置→外观滑块）③ 阅读器滚轮滚动倍率 0.2×–5.0× 步进 0.1 默认 1.0×（`settings[120]`，仅桌面且「从上至下(连续)」模式在阅读设置的「阅读模式」下方显示，支持漫画特定设置，`image_view.dart` 滚轮/触控板均乘倍率）④ NH 筛选组合保存/载入/删除/重命名（`lib/utils/nhentai_filter_presets.dart`，`settings[121]`，筛选对话框「保存当前组合」+ NH 分类页顶部「我的组合」栏，随同步包归「浏览」分组）；同步更新 `sync_scope.dart`（`uncoveredSyncSettingIndices` 上限 122）、`settings_search.dart`、`me_page.dart` 翻译库横排卡片、`hitomi_search.dart`；备份 `D:/A-01-save/03-AI备份/PicaComic/2026-12-31_2220_v5.1.11_海报网格与滚轮倍率及NH筛选组合前/`。本地 Windows `PicaComic-Windows/` 与 Android `PicaComic-Android-5.1.12/`（versionCode 46217）已同步构建产物。
+
 ## 当前状态
 - 默认分支 `master`，已快进同步上游并推送到 `origin/master`（`Godwin9527/PicaComic`）。
-- 当前版本 5.1.11+46216；`v5.1.11` 已发布（CI `52823286279` 全绿）。
-- 本地 Android：`PicaComic-Android-5.1.11/`（versionCode 46216 / versionName 5.1.11，三签 APK 齐全）。
-- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.11（64 个文件与构建产物一致）。
+- 当前版本 5.1.12+46217。
+- 本地 Android：`PicaComic-Android-5.1.12/`（versionCode 46217 / versionName 5.1.12，三签 APK 齐全）。
+- 本地 Windows：`PicaComic-Windows/` 已覆盖同步 5.1.12（64 个文件与构建产物一致）。
 - **WebDAV 同步行为约定（2026-12-30 用户确认）**：历史合并「新的覆盖旧的」（时间新者胜）；阅读进度退出/切后台防抖 2 秒后自动上传；远端旧包保留最近 3 份；删除历史不跨设备同步。
 
 ## 约定与坑
@@ -79,7 +81,7 @@ flutter build apk --release
 - `gh` 在仓库内默认解析到 `upstream`（ccbkv）而非 `origin`：所有查询/监听/发布必须显式 `-R Godwin9527/PicaComic`。
 
 ## 待办
-- 手机端实际安装 `v5.1.11` APK（`PicaComic-Android-5.1.11/`），验证「一键收藏」：在 JM/PicACG/EH/NH/绅士漫画 详情页点赞前出现按钮；已点赞只补收藏、已在平台只补本地、全部完成时无提示；未登录时弹结果对话框；本地收藏设置页「一键收藏默认收藏夹」下拉可切换并随同步包跨设备生效。
+- 手机端实际安装 `v5.1.12` APK（`PicaComic-Android-5.1.12/`），验证全局界面文字大小（设置→外观）与 NH 筛选组合（保存/载入/删除/重命名、分类页顶部「我的组合」栏、跨设备同步）；桌面端验证海报网格各数字项（列数/间距/字号/行数/标签数）、经典详细/极简封面切换、阅读器从上至下连续模式的滚轮倍率（含漫画特定设置）。
 - Windows 应用运行时会锁住 `PicaComic-Windows/` 内 exe/dll：本地构建同步前需先关闭正在运行的 `pica_comic.exe`（本次同步曾因此 `PermissionError: [WinError 32]`，构建产物在 `build/windows/x64/runner/Release` 可直接补拷）。
 
 ## Windows 单文件夹约定（2026-12-30 用户要求）
@@ -135,3 +137,11 @@ flutter build apk --release
    - `lib/base.dart`：`settings` 新增 117（一键收藏默认本地收藏夹，空=默认收藏夹）；`lib/utils/sync_scope.dart`：117 归「本地收藏」分组，`uncoveredSyncSettingIndices` 上限改为 118。
    - `lib/pages/settings/local_favorite_settings.dart`：新增「一键收藏默认收藏夹」下拉（含「默认收藏夹（没有时自动创建）」项）；`settings_search.dart` 补一条搜索索引。
    - 合并注意：上游若改写 `buildActions` 或各源 `openFavoritePanel`，保留按钮位置（点赞前）与单向补充语义；`settings[51]`（快速收藏）不得改动。
+10. **桌面海报网格 / 全局文字大小 / 滚轮倍率 / NH 筛选组合（5.1.12 新增）**
+   - `lib/utils/desktop_grid.dart`（`settings[118]` 编码 `layout,columns,spacing,titleSize,titleLines,metaSize,tagCount`，默认 `0,5,14,15,3,12,0`）；`lib/components/layout.dart` 的 `currentUiTextScale()`、`currentDesktopGridConfig()`、`getPosterModeLayout`；`lib/components/comic_tile.dart` 桌面按布局分发与 `_buildPosterMode`（`TextScaler.noScaling` + 手乘倍率，标题固定行高、Tooltip 完整标题）；`me_page.dart` 翻译库横排卡片；`hitomi_search.dart` 桌面走通用委托。
+   - `lib/base.dart` 新增 `settings[118..121]`；`lib/utils/sync_scope.dart`：118/121 归「浏览」、119 归「外观」、120 归「阅读」，`uncoveredSyncSettingIndices` 上限 122。
+   - `lib/pages/settings/explore_settings.dart` 桌面漫画块设置（`_DesktopComicBlockSettings`）；`settings_search.dart` 补索引。
+   - `lib/main.dart`：`currentGlobalTextScaleFactor()`、`_applyGlobalTextScale()`（MaterialApp 与 FluentApp 的 builder 均包裹）；`lib/pages/settings/settings_page.dart`：`_buildUiTextScaleTile()`（外观页滑块）。
+   - `lib/pages/reader/image_view.dart`：`wheelMultiplier()`（读 `settings[120]`，clamp 0.2–5.0）乘到滚轮/触控板；`lib/pages/reader/reading_settings.dart`：桌面且阅读模式为从上至下连续时显示倍率滑块（`setReaderSetting(...,120, ...)`，支持漫画特定设置）。
+   - `lib/utils/nhentai_filter_presets.dart`、`nhentai_category_filter_dialog.dart`（保存/载入/删除组合、`onConfirm(param, sort)` 新签名）、`category_comics_page.dart`（NH 分类页顶部「我的组合」栏：套用/重命名/删除）、`search_result_page.dart`（适配新签名）。
+   - 合并注意：上游若改写 `SliverGridDelegateWithComics`、`ComicTile`、阅读器手势或 NH 筛选对话框，保留本 fork 的桌面三布局、全局 `textScaler` 包裹、滚轮倍率与组合数据结构；手机端行为不得改变。
